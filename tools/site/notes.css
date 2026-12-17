@@ -1,0 +1,79 @@
+:root{--ember:#ff905a;--line:#ffffff29;--text:#cad6e2;--gutter:clamp(1.25rem,5vw,4.25rem)}
+html{scroll-padding-top:5rem}
+html,body{background:#07121f;height:auto;min-height:100%}
+body{font:500 1rem/1.62 Inter,-apple-system,sans-serif}
+body,*{box-sizing:border-box}
+a{color:inherit;text-underline-offset:.25em}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--ember);outline-offset:5px}
+nav{
+    position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:center;
+    padding:calc(.6rem + env(safe-area-inset-top)) max(var(--gutter),env(safe-area-inset-right)) .6rem max(var(--gutter),env(safe-area-inset-left));
+    background:#07121ff5;border-bottom:1px solid var(--line)
+}
+nav a,.back{text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.back{font:700 1.52rem/1 Barlow,Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em;gap:.69rem}
+.source{font-size:.875rem;color:#dce6ef}
+main{
+    max-width:82rem;margin:auto;
+    padding:0 max(var(--gutter),env(safe-area-inset-right)) env(safe-area-inset-bottom) max(var(--gutter),env(safe-area-inset-left))
+}
+header,article{
+    display:grid;grid-template-columns:1.53fr 1fr;align-items:center;gap:clamp(2rem,5vw,4.25rem);
+    padding:clamp(2rem,4vw,3.65rem) 0
+}
+header{padding:clamp(3rem,6.2vw,5.9rem) 0;gap:1rem}
+h1,h2,p{margin:0}
+h1{font:700 clamp(4.2rem,8.5vw,7.85rem)/.9 Barlow,Impact,sans-serif;letter-spacing:.005em;text-transform:uppercase;margin-left:-.032em}
+p{color:var(--text);text-wrap:pretty}
+p+p{margin-top:1em}
+header p{font-size:clamp(1.02rem,1.39vw,1.27rem);max-width:27em}
+article,section{border-top:1px solid var(--line)}
+.still{position:relative;display:block;isolation:isolate;overflow:hidden;border-radius:.35rem;background:#05080c}
+.still:after{content:"";position:absolute;inset:58% 0 0;background:linear-gradient(transparent,#000b);z-index:-1}
+.still img{display:block;width:100%;height:auto;z-index:-2;position:relative}
+.stamp,.explore{position:absolute;display:flex;align-items:center;height:44px;bottom:clamp(.18rem,1vw,.84rem);text-shadow:0 1px 4px #0009}
+.stamp{font:500 .89rem/1 Plex,monospace;left:4%;font-variant-numeric:tabular-nums}
+.explore{right:4%;font:600 .91rem/1 Inter,-apple-system,sans-serif;gap:.45em}
+.explore svg,.back svg{color:var(--ember)}
+h2{font:700 clamp(2.15rem,3.44vw,3.05rem)/1.04 Barlow,Impact,sans-serif;letter-spacing:.008em;margin-bottom:.45em}
+article p{font-size:clamp(.94rem,1.28vw,1.063rem)}
+section{padding:clamp(2rem,6vw,5rem) 0 0;margin-top:.8rem}
+section>p{max-width:48em;margin:1.35rem 0 1.96rem}
+details{border-top:1px solid var(--line)}
+summary{
+    display:flex;gap:1em;align-items:center;justify-content:space-between;cursor:pointer;
+    list-style:none;font-size:1.063rem;min-height:4.6rem;padding:.95rem 0;font-weight:600;
+}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:500 1.5rem/1 Plex,monospace;color:var(--ember)}
+details[open] summary:after{content:"−"}
+details p{max-width:48em}
+details p:last-child{margin-bottom:2rem}
+details a,footer a{color:#ffae86}
+footer{padding:2.2rem 0 4.2rem;border-top:1px solid var(--line)}
+@media(hover:hover){a:hover,summary:hover{color:var(--ember)}}
+@media(max-width:800px){
+    header,article{grid-template-columns:1fr;gap:1.25rem}
+    nav{padding-top:calc(.29rem + env(safe-area-inset-top));padding-bottom:.3rem}
+    article{padding:2.12rem 0}
+    h1{font-size:clamp(3.45rem,14.9vw,6.3rem)}
+    header{padding:2.43rem 0 2.03rem}
+    header p{max-width:39em}
+    article p{font-size:1rem}
+    h2{margin-bottom:.42em}
+    section{margin-top:0}
+    summary{font-size:1rem}
+}
+@media(max-width:490px){
+    .stamp,.explore{font-size:.789rem;bottom:.12rem}
+}
+@media(max-width:359px){
+    .back{font-size:1.24rem;gap:.4rem}
+    .source{font-size:.786rem}
+    .stamp,.explore{font-size:.71rem}
+}
+.intro a{
+    color:#ffaf84;display:inline-flex;align-items:center;min-height:44px;
+    font-weight:600;font-size:.96rem;gap:.42rem;text-decoration:none;margin-top:.52rem
+}
+@media(hover:hover){.intro a:hover{text-decoration:underline}}

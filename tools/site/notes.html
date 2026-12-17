@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07121f">
+<meta name="description" content="Explore six moments in the Apollo 11 flight, from the edge of the launch cloud to Columbia and Eagle leaving Earth together.">
+<title>Flight notes · Apollo 11</title>
+<link rel="icon" type="image/svg+xml" href="mark.svg">
+<link rel="stylesheet" href="flight-deck.css">
+<link rel="stylesheet" href="notes.css">
+</head>
+<body>
+<nav aria-label="Apollo 11">
+    <a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.75"><path stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V21h-7v-7h-4v7H3Z"/></svg>Apollo 11</a>
+    <a class="source" href="#sources">Sources &amp; credits</a>
+</nav>
+<main>
+    <header>
+        <h1>Flight notes</h1>
+        <div class="intro">
+            <p>Six moments from the flight. Open any frame in 3D to take the camera and replay it at your own speed.</p>
+            <!--SHOTS-->
+        </div>
+    </header>
+    <article>
+        <!--FRAME 529-->
+        <div>
+            <h2>Across the lagoon</h2>
+            <p>Watch the two banks of steam race away from the flame trench while the rocket is still level with the tower. The engines started well before the vehicle began to move.</p>
+            <p>Rewind ten seconds. From this camera, 1.23&nbsp;km away, the first flash leads the sound by about three and a half seconds.</p>
+        </div>
+    </article>
+    <article>
+        <!--FRAME 585-->
+        <div>
+            <h2>Ice in the fire</h2>
+            <p>The bright specks near the engine bells started higher up the stage. Moisture froze on the cold skin around the liquid oxygen tank. Vibration and airflow shook pieces loose.</p>
+            <p>The film stretches 95 milliseconds into this shot. In the paused simulation, open Settings and compare Freeze with a 1/48 second shutter to see the paths of individual flakes.</p>
+        </div>
+    </article>
+    <article>
+        <!--FRAME 960-->
+        <div>
+            <h2>A veil of water</h2>
+            <p>As the Saturn V approaches the speed of sound, air expands and cools around its shoulders. Water condenses into droplets. Where the air warms again, the droplets evaporate.</p>
+            <p>Try a side view at quarter speed. The white cloud changes shape with the humidity the rocket encounters on the way up.</p>
+        </div>
+    </article>
+    <article>
+        <!--FRAME 1290-->
+        <div>
+            <h2>Two stages, two paths</h2>
+            <p>The first stage has just separated. Small retrorockets pull it back. The five engines of the second stage are about to ignite in the widening gap.</p>
+            <p>In Orbit, switch the target to S-IC. Keep watching the front of the spent stage as the rest of the vehicle pulls ahead.</p>
+        </div>
+    </article>
+    <article>
+        <!--FRAME 2016-->
+        <div>
+            <h2>Sunrise in orbit</h2>
+            <p>More than an hour after launch, the crew is still circling Earth. Nearly all the air they climbed through fits inside the sliver of blue at the horizon.</p>
+            <p>Drag around the stack to bring its third stage between the lens and the Sun. Watch the light move across the metal as the glare recedes.</p>
+        </div>
+    </article>
+    <article>
+        <!--FRAME 2820-->
+        <div>
+            <h2>Columbia and Eagle</h2>
+            <p>The command and service module turned around, docked nose first with the lunar module and drew it free of the third stage. The two spacecraft will make the trip to the Moon together.</p>
+            <p>Zoom in on Eagle’s gold insulation. Then pull back until Earth fits in the frame again.</p>
+        </div>
+    </article>
+    <section id="sources" aria-labelledby="credits">
+        <h2 id="credits">Sources &amp; credits</h2>
+        <p>All of the pictures come from the same simulation. A custom C++ engine runs in the browser using WebAssembly and WebGL&nbsp;2. Each shot of the film combines many views across the lens and the time the shutter is open. The phone player uses the same vehicle geometry and flight model, with smaller maps.</p>
+        <details>
+            <summary>Flight record</summary>
+            <p>Launch time is 13:32 UTC on 16 July 1969. The <a href="https://www.ibiblio.org/apollo/Documents/lvfea-AS506-Apollo11.pdf">AS-506 Flight Evaluation Report</a> and <a href="https://www.nasa.gov/wp-content/uploads/static/history/SP-4029/Apollo_11i_Timeline.htm">NASA timeline</a> anchor the ascent.</p>
+            <p>Some event tables differ on the departure from the third stage. The simulation uses the crew’s separation maneuver at 03:17:04.6, docking at 03:24:03.1 and lunar module extraction at 04:16:59.1. See the <a href="https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/A11_MissionReport.pdf#page=117">Apollo 11 Mission Report</a> and the <a href="https://www.apollojournals.org/afj/ap11fj/03tde.html">Apollo Flight Journal</a>.</p>
+            <p>Camera locations, fine plume motion, the docking contact and the motion of discarded hardware are reconstructions. The falling stages remain in one piece so that they can be followed to the sea.</p>
+        </details>
+        <details>
+            <summary>Sound and radio</summary>
+            <p>Switch off <strong>NASA countdown</strong> in Settings and try the Service road and Press site cameras. The roar takes about 16 seconds longer to reach the press site. The simulation synthesizes the engines, follows the sound out of both ends of the flame trench and lets pressure waves steepen into crackle.</p>
+            <p>Jack King’s countdown is from <a href="https://www.nasa.gov/historical-sounds/">NASA Historical Sounds</a>. The film edits short radio calls around the events they describe. Thanks to NASA, Johnson Space Center, John Stoll and the editors of the Apollo Flight Journal for the <a href="https://www.apollojournals.org/afj/ap11fj/01launch.html">launch</a>, <a href="https://www.apollojournals.org/afj/ap11fj/02earth-orbit-tli.html">orbit</a> and <a href="https://www.apollojournals.org/afj/ap11fj/03tde.html">docking</a> recordings.</p>
+        </details>
+        <details>
+            <summary>Terrain, sky and surfaces</summary>
+            <p>Modern <a href="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer">USGS aerial imagery</a>, NASA’s <a href="https://svs.gsfc.nasa.gov/4439/">Blue Marble</a> and <a href="https://earthobservatory.nasa.gov/features/NightLights">VIIRS night lights</a> supply geographic detail. Some roads, buildings and lights postdate the flight. OpenAI image generation supplied textures for materials and coastal vegetation.</p>
+            <p>Sun and Moon positions come from <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a>. Lunar imagery is from the <a href="https://svs.gsfc.nasa.gov/4720/">CGI Moon Kit</a> by Ernie Wright, NASA GSFC and Arizona State University. The stars come from the <a href="https://cdsarc.cds.unistra.fr/viz-bin/ReadMe/V/50?format=html">Yale Bright Star Catalogue</a> by D. Hoffleit and W. H. Warren, Jr.</p>
+            <p>Fonts under the SIL Open Font License include <a href="art/barlowcondensed-OFL.txt">Barlow Condensed</a>, <a href="art/inter-OFL.txt">Inter</a> and <a href="art/ibmplexmono-OFL.txt">IBM Plex Mono</a>.</p>
+        </details>
+        <details>
+            <summary>Launch weather and orbital clouds</summary>
+            <p>The atmospheric profile uses the Cape Kennedy weather balloon report at 14:00 UTC from the <a href="https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive">NOAA Integrated Global Radiosonde Archive</a>. Individual clouds and turbulent eddies are simulated.</p>
+            <p>The orbital cloud layers use modified Copernicus Climate Change Service information (2026). Hersbach, H. et al. (2023), ERA5 hourly data on <a href="https://doi.org/10.24381/cds.bd0915c6">pressure levels</a> and <a href="https://doi.org/10.24381/cds.adbb2d47">single levels</a> from 1940 to present, Copernicus Climate Change Service (C3S) Climate Data Store. Accessed December 16, 2026 via <a href="https://github.com/google-research/arco-era5">Google ARCO-ERA5</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Neither the European Commission nor ECMWF is responsible for this use of the information.</p>
+        </details>
+    </section>
+    <footer><a class="back" href="./">Back to Apollo 11</a></footer>
+</main>
+</body>
+</html>

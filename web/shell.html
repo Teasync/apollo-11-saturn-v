@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071726">
+<title>Apollo 11 · Saturn V</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="space" tabindex="0" aria-label="Interactive 3D view of the Apollo 11 launch. Drag to turn, scroll to zoom. Press space to play."></canvas>
+<canvas id="dissolve" aria-hidden="true"></canvas>
+<div id="hud">
+  <div class="shade"></div>
+  <header>
+    <div id="brand" aria-label="Apollo 11, Saturn V, AS-506">
+      <svg class="patch" viewBox="0 0 56 56" fill="none" aria-hidden="true">
+        <circle cx="28" cy="28" r="25" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M4 34Q15 23 29 25Q45 27 51 37" stroke="currentColor" stroke-width="1.15"/>
+        <path d="M6.3 40Q21 28 41 34M9 44Q21 35 34 36" stroke="currentColor" opacity=".74" stroke-width="1"/>
+        <path d="M19 49C16 40 22 27 32 17" stroke="#ff8543" stroke-width="3.6"/>
+        <path d="M32.1 13.7L39.7 9.4L36.1 17.3L29 25.8L24.9 26.9L25.6 22.8Z" fill="currentColor" stroke="#18334b" stroke-width="1"/>
+        <path d="M27.5 19.5L21.8 21.6L20.2 24.1L26.2 23.3ZM33.2 21.5L32.7 27.5L30.4 30L29.5 24Z" fill="currentColor"/>
+        <path d="M16 10V17M12.5 13.5H19.5M43 20V25M40.5 22.5H45.5" stroke="currentColor" stroke-width="1.1"/>
+        <circle cx="22" cy="9" r="1.1" fill="currentColor"/><circle cx="11" cy="23" r=".9" fill="currentColor"/>
+      </svg>
+      <div><h1>APOLLO 11</h1><span>SATURN V <b>/</b> AS-506</span></div>
+    </div>
+    <nav id="modes" class="glass" aria-label="Camera mode">
+      <button data-mode="0" title="Ground camera (1)"><i data-i="ground"></i>Ground</button>
+      <button data-mode="1" title="Flyby camera (2)"><i data-i="flyby"></i>Flyby</button>
+      <button data-mode="2" title="Orbit camera (3)" aria-pressed="true"><i data-i="orbit"></i>Orbit</button>
+    </nav>
+    <div id="tools" class="row">
+      <button id="sound" class="tool" aria-label="Mute sound" title="Mute sound (M)"><i data-i="sound"></i></button>
+      <button id="stats" class="tool" aria-label="Telemetry" title="Toggle telemetry (T)" aria-pressed="true"><i data-i="stats"></i></button>
+      <button id="options" class="tool" aria-label="Settings" title="Settings" data-pop="settings"><i data-i="settings"></i></button>
+      <span class="divider"></span>
+      <button id="hide" class="tool" aria-label="Hide interface" title="Hide interface (H)"><i data-i="eye"></i></button>
+      <button id="full" class="tool" aria-label="Fullscreen" title="Fullscreen (F)"><i data-i="expand"></i></button>
+    </div>
+  </header>
+  <aside id="flight" aria-label="Flight telemetry">
+    <button class="met" id="met" data-pop="goto" title="Go to mission time">
+      <span class="mini"><b class="led"></b>Mission time</span>
+      <span class="metLine"><span id="clock">T−00:00:20</span><small id="tenth">.0</small></span>
+    </button>
+    <div id="readings">
+      <div class="reading"><span class="mini"><i data-i="height"></i>Altitude</span>
+        <div><b id="alt">0.00</b><small id="altUnit">km</small></div></div>
+      <div class="reading"><span class="mini"><i data-i="velocity"></i>Velocity</span>
+        <div><b id="vel">0</b><small>m/s</small></div></div>
+      <div class="reading"><span class="mini"><i data-i="accel"></i>Acceleration</span>
+        <div><b id="acc">1.00</b><small>g</small></div></div>
+      <div class="reading"><span class="mini"><i data-i="distance"></i>Downrange</span>
+        <div><b id="range">0.00</b><small>km</small></div></div>
+      <div class="prop">
+        <span class="mini"><i data-i="fuel"></i>Propellant</span>
+        <div class="prophead"><span id="stage">S-IC</span><strong id="fuel">100%</strong></div>
+        <div class="track"><div id="fuelFill"></div></div>
+      </div>
+    </div>
+  </aside>
+  <div id="perspective" class="row">
+    <button id="preset" data-pop="views" class="glass choice" hidden><i data-i="camera"></i><span id="viewName">Tracking</span><i data-i="chevron"></i></button>
+    <button id="focus" data-pop="targets" class="glass choice" title="Follow a stage or spacecraft"><i data-i="target"></i><span id="targetName">Saturn V</span><i data-i="chevron"></i></button>
+    <button id="home" class="glass tool" title="Reset camera (R)" aria-label="Reset camera"><i data-i="reset"></i></button>
+  </div>
+  <button id="horizon" class="glass" hidden>Below horizon <b>Follow in orbit</b></button>
+  <div id="toast" role="status"></div>
+  <footer>
+    <div class="row" id="footnote">
+      <div class="sceneTitle"><span id="phase">Prelaunch</span><span id="place">LC-39A, Kennedy Space Center</span></div>
+    </div>
+    <div id="rail" role="slider" aria-label="Mission timeline" aria-valuemin="-60" aria-valuemax="15543" aria-valuenow="-20" tabindex="0">
+      <div id="ticks"></div>
+      <div class="line"><div id="elapsed"></div></div>
+      <div id="points"></div>
+      <div id="thumb"></div>
+      <div id="bubble" hidden><span></span><strong></strong></div>
+    </div>
+    <div id="bar">
+      <div class="row leftBar">
+        <button class="textButton" id="events" aria-label="Mission events" data-pop="chapters" title="Mission events (E)"><i data-i="events"></i><span>Mission events</span><i data-i="chevron"></i></button>
+        <button id="highlights" class="textButton" aria-pressed="false" aria-label="Play highlights" title="Play highlights (D)"><i data-i="reel"></i><span>Highlights</span></button>
+      </div>
+      <div class="row" id="transport">
+        <button class="tool" id="prev" title="Previous event ([)" aria-label="Previous event"><i data-i="prev"></i></button>
+        <button class="tool jump" id="back" title="Back 10 seconds" aria-label="Back 10 seconds"><i data-i="back"></i></button>
+        <button class="tool primary" id="play" title="Play (Space)" aria-label="Play"><i data-i="play"></i></button>
+        <button class="tool jump" id="ahead" title="Forward 10 seconds" aria-label="Forward 10 seconds"><i data-i="ahead"></i></button>
+        <button class="tool" id="next" title="Next event (])" aria-label="Next event"><i data-i="next"></i></button>
+      </div>
+      <div class="row rightBar">
+        <button id="reverse" aria-label="Reverse playback" title="Reverse playback (J)" class="tool" aria-pressed="false"><i data-i="rewind"></i></button>
+        <button id="rate" class="textButton" data-pop="speeds" title="Playback speed"><span id="rateLabel">1×</span><i data-i="chevron"></i></button>
+        <span class="divider"></span>
+        <button id="shortcuts" class="tool" data-pop="help" title="Controls (?)" aria-label="Keyboard and mouse controls"><i data-i="keyboard"></i></button>
+      </div>
+    </div>
+  </footer>
+  <div id="dismiss" hidden></div>
+  <div id="menu" class="glass" role="dialog" aria-modal="true" aria-labelledby="menuTitle" hidden>
+     <div class="menuHead"><h2 id="menuTitle"></h2><button class="tool" id="closeMenu" aria-label="Close"><i data-i="close"></i></button></div>
+     <div id="menuContent"></div>
+  </div>
+</div>
+<div id="loading" role="status"><div class="loadmark"><span>APOLLO 11</span><div></div><small>Preparing flight</small></div></div>
+<script>
+'use strict';
+const source=/*SHADERS*/;
+const assets=/*ASSETS*/;
+const binary=/*ENGINE*/;
+const countdown=/*COUNTDOWN*/;
+const eddies=/*TURBULENCE*/;
+const insulation=/*FOIL*/;
+const atmosphereLut=/*ATMOSPHERE*/;
+const lightoff=/*LIGHTOFF*/;
+const deluge=/*DELUGE*/;
+const weatherData=/*CLOUDS*/;
+const cryogenic=/*CRYOGENIC*/;
+const expansion=/*SONIC*/;
+const mixing=/*SHEAR*/;
+const chambers=/*CHAMBERS*/;
+const outerLayer=/*SHROUD*/;
+const drainage=/*SHORES*/;
+/*SCRIPT*/
+</script>
+</body>
+</html>

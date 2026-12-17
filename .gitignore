@@ -1,0 +1,27 @@
+# Standalone builds and the separate deployment checkout
+/index.html
+/Apollo-11-Cinema.html
+/*.wasm
+/sites/
+
+# Local renders, solver caches and media exports
+/Stills/
+/Previews/
+/*.mp4
+/*.mov
+/assets/cinema/
+/tmp/
+
+# Local tools and secrets
+.DS_Store
+**/__pycache__/
+*.py[cod]
+node_modules/
+.venv/
+.env
+.env.*
+*.key
+*.pem
+.codex/
+.agents/
+.openai/

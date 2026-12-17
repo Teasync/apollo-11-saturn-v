@@ -1,0 +1,128 @@
+[
+  {
+    "name": "count",
+    "reel": "countdown.mp3",
+    "sha256": "9f14d326e95356e096b181c807136dd460f5a30afae02d55135e84d5e3c0a6f0",
+    "source": 0.0,
+    "film": 8.46,
+    "length": 1188384,
+    "rate": 48000
+  },
+  {
+    "name": "go-stage",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 133.627,
+    "film": 45.818,
+    "length": 202464,
+    "rate": 48000
+  },
+  {
+    "name": "stage",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 174.285,
+    "film": 52.271,
+    "length": 76272,
+    "rate": 48000
+  },
+  {
+    "name": "firing",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 176.737,
+    "film": 54.018,
+    "length": 98352,
+    "rate": 48000
+  },
+  {
+    "name": "skirt",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 202.721,
+    "film": 59.823,
+    "length": 89904,
+    "rate": 48000
+  },
+  {
+    "name": "tower",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 208.409,
+    "film": 62.605,
+    "length": 165840,
+    "rate": 48000
+  },
+  {
+    "name": "second",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 562.985,
+    "film": 70.007,
+    "length": 124128,
+    "rate": 48000
+  },
+  {
+    "name": "shutdown",
+    "reel": "a11_0000000ag.mp3",
+    "sha256": "c47fd8cf63b3f92c3ef0c5c2db95f41085fd5b221336083179753e674061e11b",
+    "source": 710.387,
+    "film": 77.201,
+    "length": 60192,
+    "rate": 48000
+  },
+  {
+    "name": "go-tli",
+    "reel": "a11_0022500.mp3",
+    "sha256": "c7fcf6aadea93eecfe2803eec760eae18c23f5b30723ab31acb6955b10cdd5b6",
+    "source": 95.611,
+    "film": 79.104,
+    "length": 328080,
+    "rate": 48000
+  },
+  {
+    "name": "restart",
+    "reel": "a11_0024020.mp3",
+    "sha256": "20e755f9185b780a7d8d318caaa8bf1cc42193bb2c86b325c39cfea29247d19c",
+    "source": 240.278,
+    "film": 86.087,
+    "length": 104352,
+    "rate": 48000
+  },
+  {
+    "name": "go-sep",
+    "reel": "a11_0030901.mp3",
+    "sha256": "9ac3f81ecb40643084506fdc3bfc4822784ae03d5303b8e82f0e5df05f4aefa2",
+    "source": 309.421,
+    "film": 90.23,
+    "length": 203904,
+    "rate": 48000
+  },
+  {
+    "name": "beauty",
+    "reel": "a11_0031627ob.mp3",
+    "sha256": "971259bff13267023139a3907a70deb14a4259efc1dff32c95edddde8ff5e3ea",
+    "source": 269.412,
+    "film": 102.368,
+    "length": 171888,
+    "rate": 48000
+  },
+  {
+    "name": "docked",
+    "reel": "a11_0032920.mp3",
+    "sha256": "bf721134169cad78559be918d82db978b95630d4a125bf0bf03a96fd202a0cfa",
+    "source": 17.954,
+    "film": 108.497,
+    "length": 97344,
+    "rate": 48000
+  },
+  {
+    "name": "go-eagle",
+    "reel": "a11_0041638.mp3",
+    "sha256": "eb4b7ba5e51b88ef72d5b323345709cecfb69c88ff5ff28fb8bb0f0a970e8831",
+    "source": 9.569,
+    "film": 110.69,
+    "length": 222912,
+    "rate": 48000
+  }
+]
