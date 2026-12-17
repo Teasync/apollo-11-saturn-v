@@ -1,5 +1,10 @@
 in vec2 uv;
-out vec4 outColor;
+layout(location=0) out vec4 outColor;
+#ifdef CLOUD_PASS
+layout(location=1) out vec4 throughput;
+#elif defined(AERIAL)
+uniform sampler2D cloudLight,cloudPass;
+#endif
 uniform sampler2D earthMap,countyMap,districtMap,turfMap,lagoonMap,regionMap,nightMap,shadeMap;
 #include "weather.glsl"
 uniform sampler3D weatherField,shadeSteamA,shadeSteamB;
@@ -277,6 +282,9 @@ vec3 orbitalClouds(vec3 rd,vec3 bg,float h,float mu,float groundT,float j,
     if(day&&groundT>.0&&trans>.002&&elevation>-.022)
         groundShade=mix(1.,cloudBeam(start+rd*groundT,.0,elevation,pixel,true),ss(-.022,.065,elevation));
     vec3 shade=mix(vec3(.204,.319,.437),vec3(1.),groundShade);
+#ifdef CLOUD_PASS
+    throughput=mix(vec4(1.),vec4(shade*trans,trans),weight);
+#endif
     vec3 back=bg*trans*shade;
     airEnd=mix(airEnd,moment+airEnd*trans,weight);
     return mix(bg,back+light,weight);
@@ -974,6 +982,20 @@ vec3 clouds(vec3 rd,vec3 bg,float groundT,float h,float jitter){
     }
     return mix(bg,emission+bg*trans,ss(27.,10.,h));
 }
+#ifdef CLOUD_PASS
+// Transport the distant weather independently of the landscape. The
+// two alpha channels carry the first moment and remaining path weight,
+// so the main pass can use the exact surface distance at every pixel.
+void main(){
+    vec3 rd=ray(uv);
+    float h=HEIGHT*.001,mu=dot(rd,ZENITH);
+    float groundT=hitShell(h,mu,0.,false);
+    float moment=0.;
+    throughput=vec4(1.);
+    vec3 light=orbitalClouds(rd,vec3(0.),h,mu,groundT,rayPhase(gl_FragCoord.xy),moment);
+    outColor=vec4(light,moment);
+}
+#else
 void main(){
     vec3 rd=ray(uv);
     float j=rayPhase(gl_FragCoord.xy);
@@ -997,7 +1019,14 @@ void main(){
     }
     if(enter>=0.&&exitT>enter){
         float airEnd=groundT>0.?groundT:exitT;
+#ifdef AERIAL
+        vec4 lightCloud=textureLod(cloudLight,uv,0.);
+        vec4 passCloud=textureLod(cloudPass,uv,0.);
+        bg=bg*passCloud.rgb+lightCloud.rgb;
+        airEnd=airEnd*passCloud.a+lightCloud.a;
+#else
         if(h>8.3)bg=orbitalClouds(rd,bg,h,mu,groundT,j,airEnd);
+#endif
         vec3 trans;
         vec3 light=atmosphere(rd,enter,airEnd,h,mu,trans);
         // Downward aerial perspective sees relatively little sky illumination
@@ -1038,3 +1067,4 @@ void main(){
     }
     outColor=vec4(max(bg,vec3(0.)),1.-pondMask);
 }
+#endif

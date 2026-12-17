@@ -20,6 +20,12 @@ struct Flow {
     double speed=1.,entrained=0.,shroud=1.,shift=0.,out=0.;
 };
 inline void solve(double t,double pressureRatio,int stage){
+    // A camera turn can change visibility without changing the nozzle
+    // state. Require an exact match, including the ambient pressure.
+    static double lastTime,lastPressure;
+    static int lastStage;
+    if(plumeLength>0.&&t==lastTime&&stage==lastStage&&pressureRatio==lastPressure)return;
+    lastTime=t;lastStage=stage;lastPressure=pressureRatio;
     const bool first=stage==1,one=stage==5;
     const double atmosphere=clamp(pressureRatio),alt=1.-pow(atmosphere,.309);
     const double r0=first?1.858:1.016;

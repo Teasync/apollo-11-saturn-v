@@ -11,7 +11,7 @@ class MobileMeshes{
         this.active=new Set();
         this.list=[];
         this.epoch=0;
-        this.allowance=6*1024*1024;
+        this.allowance=0;
     }
     describe(start,count){
         let low=Infinity,high=0;
@@ -42,17 +42,21 @@ class MobileMeshes{
     }
     prepare(){
         const d=this.d,g=d.g,cmd=d.draws,epoch=++this.epoch;
-        let stale=0;
+        let stale=0,visible=0;
         for(let i=0;i<d.count;i++){
             const k=i*20,start=cmd[k+16],n=cmd[k+17];
             if(!n||!(cmd[k+18]&7)){this.list[i]=null;continue}
             const batch=this.byStart.get(start)||this.describe(start,n);
             if(n!==batch.count)throw Error('Changed mesh index range');
             this.list[i]=batch;
+            if(batch.epoch!==epoch)visible+=batch.bytes;
             batch.epoch=epoch;
         }
-        // A small cache prevents repeated uploads near visibility or
-        // detail boundaries. Release old buffers before allocating new ones.
+        // Turning away during ascent hides up to 14 MiB of pad meshes.
+        // Retain them within a 26 MiB working set. In more detailed
+        // views keep the original 6 MiB budget for invisible geometry.
+        const mib=1024*1024;
+        this.allowance=d.frame[15]<82000?Math.min(14*mib,Math.max(6*mib,26*mib-visible)):6*mib;
         for(const b of this.active)if(b.epoch!==epoch)stale+=b.bytes;
         if(stale>this.allowance){
             const oldest=[...this.active].filter(b=>b.epoch!==epoch).sort((a,b)=>a.epoch-b.epoch);

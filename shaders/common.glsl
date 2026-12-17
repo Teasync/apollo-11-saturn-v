@@ -107,13 +107,13 @@ vec4 project(vec3 p){
     float z=dot(p,FORWARD);
     return vec4(vec2(dot(p,RIGHT)/(TANF*ASPECT),dot(p,UP)/TANF)-GATE*z,2.*NEAR-z,z);
 }
-vec3 lightProject(vec3 p){
-    vec3 delta=p-SH_C;
-    return vec3(dot(delta,SH_X)/SH_R,dot(delta,SH_Y)/SH_R,-dot(delta,SUN)/SH_D);
+vec3 shadowLocal(vec3 p,bool wide){
+    vec3 axes=wide?vec3(481.,481.,694.):vec3(SH_R,SH_R,SH_D);
+    return vec3(dot(p,SH_X),dot(p,SH_Y),-dot(p,SUN))/axes;
 }
+vec3 lightProject(vec3 p){return shadowLocal(p-SH_C,false);}
 vec3 padProject(vec3 p){
-    vec3 q=p-frame[27].xyz;
-    return vec3(dot(q,SH_X),dot(q,SH_Y),-dot(q,SUN))/vec3(481.,481.,694.);
+    return shadowLocal(p-frame[27].xyz,true);
 }
 vec3 sunColor(){
     return SOLAR_FILTER*mix(vec3(4.92,4.43,3.92),vec3(6.37,6.15,5.93),ss(0.,38500.,HEIGHT));

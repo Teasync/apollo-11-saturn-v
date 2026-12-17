@@ -573,6 +573,25 @@ inline void pipeBridge(V start,V end,int n){
 #include "yard.hpp"
 #include "skyline.hpp"
 namespace Mesh {
+inline void aerialHardware(int part){
+    // Keep the launcher silhouette, piping runs and structural spans.
+    // At the switch distance a 0.25 m² facet projects to less than
+    // 0.01 square pixel. Reuse the original normals and UV coordinates.
+    const auto &src=parts[part][0];
+    Batch &dest=parts[part][aerialLevel];
+    dest.start=ni;
+    auto point=[](u32 i){auto &v=vertices[i];return V{v.x,v.y,v.z};};
+    for(int k=src.start;k<src.start+src.solid;k+=3){
+        u32 a=indices[k],b=indices[k+1],c=indices[k+2];
+        V x=point(b)-point(a),y=point(c)-point(a);
+        if(x.cross(y).len2()>.25||mx(x.len2(),mx(y.len2(),(x-y).len2()))>100.)tri(a,b,c);
+    }
+    dest.solid=ni-dest.start;
+    for(int k=src.start+src.solid;k<src.start+src.size;k+=3)
+        tri(indices[k],indices[k+1],indices[k+2]);
+    dest.size=ni-dest.start;
+    reach[part][aerialLevel]=reach[part][0];
+}
 inline void buildGround(){
     Sightlines::count=0;
     for(int k=2;k>=0;k--){
@@ -610,5 +629,6 @@ inline void buildGround(){
             begin(FAR,k);distant();causeway();finish();}
         if(k<=1){begin(VEG,k);Habitat::vegetation();finish();}
     }
+    for(int part=0;part<PARTS;part++)if(aerialPart(part))aerialHardware(part);
 }
 } // namespace Mesh

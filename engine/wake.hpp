@@ -14,7 +14,9 @@ inline S blend(S a,S b,double f){
 }
 static S warm[stationCount][ages];
 static F4 curve[3][capacity];
+static double sampledTime=-1.;
 inline void init(){
+    sampledTime=-1.;
     for(int i=0;i<stationCount;++i){
         double t=i*2.,p=pressure(path(t).p.len()-R-deck);
         Gas::solve(t,p,1);
@@ -103,6 +105,13 @@ inline Knot travel(double birth,double t){
 }
 static int count;
 inline int sample(double t,V eye){
+    // Camera-only motion changes the origin, not the plume's trajectory.
+    // Rebase from world doubles every time to avoid accumulating drift.
+    if(t==sampledTime&&t>9.){
+        for(int i=0;i<count;i++)curve[0][i].set(node[i].p-eye,node[i].radius);
+        return count;
+    }
+    sampledTime=t;
     count=0;
     if(t<=9.||t>=198.)return 0;
     double age=mx(.034,t-111.);

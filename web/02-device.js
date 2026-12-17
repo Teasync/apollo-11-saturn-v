@@ -16,6 +16,10 @@ class Device{
         this.base=e.getDraws();
         this.draws=new Int32Array(this.memory,this.base,128*20);
         this.matrices=Array.from({length:128},(_,i)=>new Float32Array(this.memory,this.base+i*80,16));
+        this.lightMatrices=[0,1].map(wide=>{
+            const base=e.lightDraws(wide);
+            return Array.from({length:128},(_,i)=>new Float32Array(this.memory,base+i*80,16));
+        });
         this.hdr=!!g.getExtension('EXT_color_buffer_float');
         // A few offline tools ask specifically for full-float filtering.
         // The live image and lens use WebGL 2's filterable half floats.
@@ -27,7 +31,8 @@ class Device{
         this.floatFormat=this.hdr?g.RGBA16F:g.RGBA8;
         this.units={foilMap:11,facets:8,carrierMap:15,stagingMap:15,moonMap:9,wakeCurve:12,ventA:10,ventB:11,startA:10,startB:11,noiseMap:0,earthMap:1,countyMap:2,districtMap:5,cloudMap:3,surfaceMap:4,turfMap:4,stencils:5,shadowMap:6,
           indirect:7,sonicMap:15,smokeNext:2,windA:1,windB:3,hotA:4,hotB:5,gasTube:14,eddyMap:7,shearMap:8,jetMap:6,mainTex:8,depthTex:9,fxTex:10,bloomTex:11,smokeField:12,
-          nextTex:13,lightTex:14,weatherField:15,dynamics:7,shadeSteamA:12,shadeSteamB:14,lagoonMap:13,regionMap:8,stormMap:10,nightMap:11,scrubMap:14,shadeMap:9,wideShadow:13};
+          nextTex:13,lightTex:14,weatherField:15,dynamics:7,shadeSteamA:12,shadeSteamB:14,lagoonMap:13,regionMap:8,stormMap:10,nightMap:11,scrubMap:14,shadeMap:9,wideShadow:13,
+          cloudLight:3,cloudPass:10};
     }
     makeProgram(name,frag,vert='full.vert',defs=''){
         const g=this.g;
@@ -176,12 +181,18 @@ class Device{
         this.makeProgram('objects','object.frag','object.vert');
         this.makeProgram('cutout','object.frag','object.vert','#define CUTOUT\n');
         this.makeProgram('sky','sky.frag');
+        if(this.hdr){
+            this.makeProgram('clouds','sky.frag','full.vert','#define CLOUD_PASS\n');
+            this.makeProgram('aerial','sky.frag','full.vert','#define AERIAL\n');
+        }
         this.makeProgram('stars','stars.frag','stars.vert');
         this.makeProgram('moon','moon.frag','moon.vert');
         this.makeProgram('post','post.frag');
         this.makeProgram('bloom','bloom.frag');
         this.makeProgram('meter','meter.frag');
         this.makeProgram('particles','splat.frag','splat.vert');
+        this.makeProgram('wake','splat.frag','splat.vert','#define DISTANT_WAKE\n');
+        this.makeProgram('resolveWake','wake-resolve.frag');
         this.makeProgram('ice','ice.frag','ice.vert');
         this.makeProgram('medium','medium.frag');
         this.makeProgram('compose','compose.frag');
@@ -327,6 +338,16 @@ class Device{
         this.filtering(g.TEXTURE_3D,g.LINEAR,g.CLAMP_TO_EDGE);
         this.target(null);
     }
+    weatherTarget(light,pass){
+        const g=this.g;
+        const layer={fb:g.createFramebuffer(),w:light.w,h:light.h,light,pass};
+        this.sized.push(layer);
+        g.bindFramebuffer(g.FRAMEBUFFER,layer.fb);
+        g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,light.tex,0);
+        g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT1,g.TEXTURE_2D,pass.tex,0);
+        g.drawBuffers([g.COLOR_ATTACHMENT0,g.COLOR_ATTACHMENT1]);
+        return g.checkFramebufferStatus(g.FRAMEBUFFER)===g.FRAMEBUFFER_COMPLETE?layer:null;
+    }
     size(w,h){
         if(w===this.w&&h===this.h)return;
         this.w=w;this.h=h;
@@ -365,6 +386,12 @@ class Device{
             this.pyramid.push(this.makeTarget(x,y));
             if(i<5)this.up.push(this.makeTarget(x,y));
         }
+        // Both pairs are idle until after the sky pass. Their textures
+        // belong to the original targets and are released only once.
+        if(this.hdr){
+            this.cloudLayer=this.weatherTarget(this.pyramid[0],this.up[0]);
+            this.limbLayer=this.weatherTarget(this.transparent,this.effects);
+        }
         this.msaa=!this.motion&&this.ctrl[13]>=1?this.msTarget(w,h):null;
     }
     prepareMirrors(){
@@ -383,38 +410,47 @@ class Device{
         const u=this.use('mirrors');
         g.uniformMatrix4fv(u['instances[0]'],false,new Float32Array(this.memory,e.mirrorTransforms(),13*16));
     }
-    drawScene(shadow,wide=false){
-        if(shadow)this.drawBatches('depth',wide?4:2);
-        else{
-            const trace=this.ctrl[0]>=161.5&&this.frame[15]>52000&&this.frame[59]<2500
-                &&(this.ctrl[13]>=3||(!this.mobile&&this.ctrl[13]>=2));
-            if(trace){
-                this.prepareMirrors();
-                // Prime sample coverage before tracing the metal underneath
-                // the insulation, the hidden side of a bell or the interior
-                // of the LM. Both vertex programs use the same projection.
-                const g=this.g;
-                g.colorMask(false,false,false,false);
-                this.drawBatches('zOnly',1);
-                g.colorMask(true,true,true,true);
-                g.depthFunc(g.EQUAL);g.depthMask(false);
-                this.drawBatches('mirrors',1);
-                g.depthMask(true);g.depthFunc(g.GREATER);
-            }else this.drawBatches('objects',1);
-            this.drawBatches('cutout',1,8);
-        }
+    drawShadow(wide,moving){
+        const target=wide?this.padShadow:this.shadow;
+        if(moving&&!this.e.updateLight(Number(wide))&&target.valid)return;
+        this.target(target);
+        this.g.clear(this.g.DEPTH_BUFFER_BIT);
+        this.drawBatches('depth',wide?4:2,0,moving?this.lightMatrices[Number(wide)]:null);
+        target.valid=moving;
     }
-    drawBatches(program,mask,cutout=0){
+    drawScene(){
+        const trace=this.ctrl[0]>=161.5&&this.frame[15]>52000&&this.frame[59]<2500
+            &&(this.ctrl[13]>=3||(!this.mobile&&this.ctrl[13]>=2));
+        if(trace){
+            this.prepareMirrors();
+            // Prime sample coverage before tracing the metal underneath
+            // the insulation, the hidden side of a bell or the interior
+            // of the LM. Both vertex programs use the same projection.
+            const g=this.g;
+            g.colorMask(false,false,false,false);
+            this.drawBatches('zOnly',1);
+            g.colorMask(true,true,true,true);
+            g.depthFunc(g.EQUAL);g.depthMask(false);
+            this.drawBatches('mirrors',1);
+            g.depthMask(true);g.depthFunc(g.GREATER);
+        }else this.drawBatches('objects',1);
+        this.drawBatches('cutout',1,8);
+    }
+    drawBatches(program,mask,cutout=0,light=null){
         const g=this.g;
         if(!this.meshes)g.bindVertexArray(this.vao);
         const u=this.use(program);
         const shadow=mask!==1;
-        if(shadow)g.uniform1i(u.wide,Number(mask===4));
+        if(shadow){
+            g.uniform1i(u.wide,Number(mask===4));
+            g.uniform1i(u.lightSpace,light?1:0);
+        }
         const cmds=this.draws;
+        let caster=0;
         for(let i=0;i<this.count;i++){
             const k=i*20;
             if(!(cmds[k+18]&mask)||(!shadow&&(cmds[k+18]&8)!==cutout))continue;
-            g.uniformMatrix4fv(u.model,false,this.matrices[i]);
+            g.uniformMatrix4fv(u.model,false,light?light[caster++]:this.matrices[i]);
             if(!shadow&&u.objectId)g.uniform1i(u.objectId,cmds[k+19]);
             if(this.meshes)this.meshes.draw(i);
             else g.drawElements(g.TRIANGLES,cmds[k+17],g.UNSIGNED_INT,cmds[k+16]*4);
@@ -494,12 +530,48 @@ class Device{
         this.waveTime=t;this.waveRaster=raster;
         if(lagoon){this.pondTime=t;this.pondRaster=raster}
     }
+    distantWake(data){
+        // The draw list is back to front. Take only a contiguous run
+        // behind every other effect so alpha ordering cannot change.
+        const f=this.frame,g=this.g;
+        let count=0,nearest=Infinity,widest=0;
+        for(let i=0;i<data.length&&data[i+6]===9;i+=12){
+            const z=data[i]*f[8]+data[i+1]*f[9]+data[i+2]*f[10];
+            const dz=data[i+7]*(data[i+8]*f[8]+data[i+9]*f[9]+data[i+10]*f[10]);
+            // Use the same enclosing sphere as the fragment shader.
+            const depth=z+.5*dz-Math.hypot(.5*data[i+7],data[i+3]);
+            // Screen scale protects telephoto views even kilometres away.
+            if(depth<Math.max(240,f[96]*.235)||data[i+3]*f[96]>depth*134)break;
+            nearest=Math.min(nearest,depth);
+            widest=Math.max(widest,data[i+3]*f[96]/depth);
+            count++;
+        }
+        // Very thin trails have little overdraw and need single-pixel
+        // coverage. The support radius is 2.41 times the density radius.
+        if(count<6||widest<11)return 0;
+        // This attachment is overwritten later when the bloom pyramid
+        // is built. No extra render target or history buffer is needed.
+        const layer=this.pyramid[0];
+        this.target(layer);
+        g.clear(g.COLOR_BUFFER_BIT);
+        const u=this.use('wake');
+        g.uniform2f(u.wakeSize,layer.w,layer.h);
+        g.bindVertexArray(this.particleVAO);
+        g.enable(g.BLEND);
+        g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,count);
+        g.disable(g.BLEND);
+        this.bind('fxTex',layer.tex);
+        g.uniform1f(this.use('resolveWake').nearestWake,nearest);
+        this.quad('resolveWake',this.transparent);
+        return count;
+    }
     render(exposure=null){
         const g=this.g;
+        const moving=!exposure&&this.ctrl[13]<3&&(this.dragging||this.ctrl[19]!==0);
         this.ctrl[1]=this.w/this.h;
         this.ctrl[2]=this.w;this.ctrl[3]=this.h;
         this.count=exposure?.iris?this.e.lensSample(exposure.lx,exposure.ly,
-            exposure.iris,exposure.height,exposure.focus):this.e.sample();
+            exposure.iris,exposure.height,exposure.focus):this.e.sample(moving?1:0);
         if(exposure){
             if(!this.hdr)throw Error('A film exposure needs a floating point render target');
             if(!this.programs.integrate)this.makeProgram('integrate','integrate.frag');
@@ -529,16 +601,22 @@ class Device{
             g.texSubImage3D(g.TEXTURE_3D,0,0,0,0,14,24,56,g.RGBA,
                 this.probes?g.HALF_FLOAT:g.FLOAT,this.probeBits??values);
         }
-        this.target(this.shadow);
-        g.disable(g.BLEND);g.enable(g.DEPTH_TEST);g.depthMask(true);
-        g.depthFunc(g.LESS);g.clearDepth(1);g.clear(g.DEPTH_BUFFER_BIT);
-        g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.51,1.);
-        this.drawScene(true);
-        if(this.frame[111]>0){
-            this.target(this.padShadow);
-            g.clear(g.DEPTH_BUFFER_BIT);
-            this.drawScene(true,true);
+        // Above the Cape the distant weather is a soft background.
+        // Restore full pixel sampling for the bright limb seen from space.
+        const altitude=this.frame[15];
+        const aerial=moving&&altitude>8300&&altitude<100000&&
+            (altitude<44000?this.cloudLayer:this.limbLayer);
+        if(aerial){
+            g.disable(g.BLEND);g.disable(g.DEPTH_TEST);
+            this.bind('cloudMap',this.tex.cloudMap,g.TEXTURE_2D_ARRAY);
+            this.bind('stormMap',this.tex.stormMap,g.TEXTURE_2D_ARRAY);
+            this.quad('clouds',aerial);
         }
+        g.disable(g.BLEND);g.enable(g.DEPTH_TEST);g.depthMask(true);
+        g.depthFunc(g.LESS);g.clearDepth(1);
+        g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.51,1.);
+        this.drawShadow(false,moving);
+        if(this.frame[111]>0)this.drawShadow(true,moving);
         g.disable(g.POLYGON_OFFSET_FILL);
         // Submit opaque geometry first. Reverse depth is zero in the
         // background. Only uncovered samples need the atmospheric pass.
@@ -553,7 +631,7 @@ class Device{
         this.bind('stormMap',this.tex.stormMap,g.TEXTURE_2D_ARRAY);
         this.bind('foilMap',this.tex.foilMap);
         this.bind('sonicMap',this.tex.sonicMap,g.TEXTURE_3D);
-        this.drawScene(false);
+        this.drawScene();
         g.depthMask(false);g.depthFunc(g.EQUAL);
         if(this.frame[111]>0)this.bind('shadowMap',this.padShadow.depth);
         this.bind('turfMap',this.tex.turfMap);
@@ -564,7 +642,11 @@ class Device{
         this.bind('nightMap',this.tex.nightMap);
         this.bind('dynamics',this.tex.dynamics,g.TEXTURE_2D_ARRAY);
         this.bind('weatherField',this.tex.weatherField,g.TEXTURE_3D);
-        this.quad('sky',this.msaa||this.main);
+        if(aerial){
+            this.bind('cloudLight',aerial.light.tex);
+            this.bind('cloudPass',aerial.pass.tex);
+        }
+        this.quad(aerial?'aerial':'sky',this.msaa||this.main);
         if(this.frame[15]>3800){
             g.enable(g.BLEND);
             if(this.frame[15]>52180&&this.frame[163]<.78){
@@ -618,9 +700,15 @@ class Device{
             // The sky pass uses the wide shadow unit for the lagoon.
             this.bind('wideShadow',this.padShadow.depth);
             if(this.ctrl[0]<8)this.vents.sample(this.ctrl[0]);
-            if(this.ctrl[0]>9&&this.ctrl[0]<198){
+            const nodes=this.ctrl[0]>9&&this.ctrl[0]<198?this.e.wakeCount():0;
+            if(nodes>1){
                 this.bind('wakeCurve',this.tex.wakeCurve);
-                g.texSubImage2D(g.TEXTURE_2D,0,0,0,512,3,g.RGBA,g.FLOAT,this.wakeCurve);
+                // Only the positions change during a camera-only move.
+                const rows=this.lastWakeTime===this.ctrl[0]?1:3;
+                g.pixelStorei(g.UNPACK_ROW_LENGTH,512);
+                g.texSubImage2D(g.TEXTURE_2D,0,0,0,nodes,rows,g.RGBA,g.FLOAT,this.wakeCurve);
+                g.pixelStorei(g.UNPACK_ROW_LENGTH,0);
+                this.lastWakeTime=this.ctrl[0];
             }
             // The Mach-one map and the staging volume are disjoint in
             // time. The former is rebound before object and heat passes.
@@ -636,19 +724,29 @@ class Device{
                     }
                 }
             }
-            g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
-            this.use('particles');g.bindVertexArray(this.particleVAO);
+            g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
+            const data=new Float32Array(this.memory,this.e.getPuffs(),12*puffs);
             g.bindBuffer(g.ARRAY_BUFFER,this.puffBuffer);
-            g.bufferSubData(g.ARRAY_BUFFER,0,new Float32Array(this.memory,this.e.getPuffs(),12*puffs));
+            g.bufferSubData(g.ARRAY_BUFFER,0,data);
             if(spray)g.bufferSubData(g.ARRAY_BUFFER,puffs*48,new Float32Array(this.memory,this.e.getWater(),12*spray));
-            g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,puffs+spray);
-            g.disable(g.BLEND);
+            const far=moving?this.distantWake(data):0;
+            if(puffs+spray>far){
+                this.use('particles');g.bindVertexArray(this.particleVAO);
+                if(far)for(let i=0;i<3;i++)g.vertexAttribPointer(i,4,g.FLOAT,false,48,far*48+i*16);
+                g.enable(g.BLEND);
+                g.drawArraysInstanced(g.TRIANGLE_STRIP,0,4,puffs+spray-far);
+                g.disable(g.BLEND);
+                if(far)for(let i=0;i<3;i++)g.vertexAttribPointer(i,4,g.FLOAT,false,48,i*16);
+            }
         }
         this.bind('fxTex',this.transparent.tex);
         this.bind('wideShadow',this.padShadow.depth);
         this.bind('eddyMap',this.tex.eddyMap,g.TEXTURE_3D);
         this.bind('gasTube',this.tex.gasTube);
-        if(this.frame[55]>0)g.texSubImage2D(g.TEXTURE_2D,0,0,0,384,5,g.RGBA,g.FLOAT,this.sections);
+        if(this.frame[55]>0&&this.gasTime!==this.ctrl[0]){
+            g.texSubImage2D(g.TEXTURE_2D,0,0,0,384,5,g.RGBA,g.FLOAT,this.sections);
+            this.gasTime=this.ctrl[0];
+        }
         const preview=this.motion||this.ctrl[13]===0||(this.adaptive&&(this.ctrl[19]!==0||this.dragging));
         const volume=preview?this.scaledVolume:this.fullVolume;
         this.startup.bind();
@@ -661,7 +759,10 @@ class Device{
                 this.lastFanTime=this.ctrl[0];
             }
         }
-        if(this.frame[55]>0||this.frame[103]>0||(this.ctrl[0]>-4&&this.ctrl[0]<-1.5))this.quad('medium',volume);
+        if(this.frame[55]>0||this.frame[103]>0||(this.ctrl[0]>-4&&this.ctrl[0]<-1.5)){
+            g.uniform1i(this.use('medium').interactive,moving?1:0);
+            this.quad('medium',volume);
+        }
         // Restore the pressure atlas after the high-altitude tracer pass.
         // Composition still needs it for refraction when seeking backwards.
         this.bind('sonicMap',this.tex.sonicMap,g.TEXTURE_3D);

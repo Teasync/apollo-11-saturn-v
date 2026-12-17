@@ -3,6 +3,8 @@
 #include "wake.hpp"
 #include "ocean.hpp"
 #include "aerosol.hpp"
+#include "atmospherics.hpp"
+#include "deluge.hpp"
 using namespace Renderer;
 namespace {
 #include "dither.inc"
@@ -41,6 +43,10 @@ API(initialize) void initialize(){
     initBodies();
     Wake::init();
     Ocean::init();
+    Aerosol::seed();
+    Effects::prepareReleases();
+    Effects::Crystals::initialize();
+    Deluge::init();
     Mesh::nv=Mesh::ni=0;
     Mesh::buildVehicle();
     Mesh::buildGround();
@@ -61,6 +67,8 @@ API(compactWeather) void compactWeather(){Weather::compact();}
 API(timeAtAltitude) double timeAtAltitude(double h){return ascentCrossing(clamp(h,50.,191000.));}
 API(getInput) Control* getInput(){return &controls;}
 API(getDraws) Draw* getDraws(){return commands;}
+API(lightDraws) Draw* lightDraws(int wide){return shadows[wide].caster;}
+API(updateLight) int updateLight(int wide){return shadows[wide].update(wide);}
 API(getTelemetry) double* getTelemetry(){return telemetry;}
 API(gasSections) F4* gasSections(){return Gas::tube[0];}
 API(aerosolField) u8* aerosolField(){
@@ -78,8 +86,8 @@ API(lensSample) int lensSample(double x,double y,double iris,double height,doubl
     prepare(x,y,iris,height,focus);
     return draws;
 }
-API(sample) int sample(){
-    prepare();
+API(sample) int sample(int moving=0){
+    prepare(0.,0.,0.,0.,0.,moving!=0);
     return draws;
 }
 API(illuminate) F4* illuminate(){
@@ -91,9 +99,7 @@ API(illuminate) F4* illuminate(){
 API(mirrorRows) int mirrorRows(){return Mirror::build();}
 API(mirrorNodes) F4* mirrorNodes(){return Mirror::store;}
 API(mirrorTransforms) F4* mirrorTransforms(){return Mirror::update(scene,cam.eye);}
-#include "atmospherics.hpp"
 #include "condensate.hpp"
-#include "deluge.hpp"
 #include "ignition.hpp"
 API(startLights) F4* startLights(){return Ignition::sources;}
 API(startShape) int* startShape(){return Ignition::shape;}
@@ -131,6 +137,7 @@ API(stageCount) int stageCount(){
 }
 API(preparePuffs) int preparePuffs(){return Effects::particles();}
 API(getWake) F4* getWake(){return Wake::curve[0];}
+API(wakeCount) int wakeCount(){return Wake::count;}
 API(getPuffs) Effects::Splat* getPuffs(){return Effects::sprites;}
 #include "acoustics.hpp"
 #include "pass_sound.hpp"

@@ -173,17 +173,18 @@ constexpr int plates=8192, frostCapacity=114688;
 static Splat shards[frostCapacity];
 #include "flakes.hpp"
 #include "crystals.hpp"
-inline int ice(double substep=0.){
-    double t=scene.t+substep;
-    if(t>=separate)return Fragments::draw(t);
-    if(t<-3.34||t>17.4||(cam.eye-pad).len()>15000.)return 0;
-    // During each film subsample the flakes cross the focus plane
-    // much faster than the vehicle. Integrate their motion relative to
-    // the following camera. Stations on the ground remain fixed.
-    V observer=cam.eye;
-    if(substep!=0.&&cam.mode==ORBIT)observer+=path(t).p-scene.traj.p;
+// The release conditions are a function of the recorded trajectory,
+// independent of both the camera and the time at which it is sampled.
+struct IceRelease {
+    V origin,v,air,axis;
+    double released,radius,drag,angle,spin;
+};
+static IceRelease iceLaunch[plates];
+struct IceBounds {double reach,radius;};
+static IceBounds iceBounds[2];
+constexpr int largePieces=2304;
+inline void prepareReleases(){
     Rng rng{85192};
-    int n=0;
     for(int i=0;i<plates;i++){
         // Roughly equal populations of isolated specks and local fractures.
         // The latter share the time and position of one cohesive sheet.
@@ -195,7 +196,7 @@ inline int ice(double substep=0.){
         double a=plate?region.get(.0,TAU)+rng.get(-.114,.114):rng.get(0.,TAU);
         double height=plate?region.get(25.,38.)+rng.get(-.51,.51):rng.get(24.3,38.6);
         if(i%9==0)height+=26.48;
-        bool fines=i>=2304;
+        bool fines=i>=largePieces;
         double radius=.016+.086*sq(sq(rng.get()))+(plate&&i%18==0?.053:.0);
         if(fines){
             // Numerous tiny pieces peel away at the edges of the larger
@@ -207,16 +208,45 @@ inline int ice(double substep=0.){
         double speed=rng.get(.66,3.55),spin=rng.get(2.87,19.65);
         double angle=rng.get(.0,TAU);
         V axis{rng.get(-1.,1.),rng.get(-1.,1.),rng.get(-1.,1.)};
-        double dt=t-e;
-        if(dt<.0||dt>(fines?7.53:6.19))continue;
         Pose pose=stack(e);
         V origin=pose*polar(a,5.106,height);
         V direction=pose.r*polar(a);
         V wind=sounding(origin.y-R).wind;
         double drag=clamp(.037/radius,.286,fines?2.119:1.241);
-        double elapsed=(1.-exp(-dt*drag))/drag;
         V v=velocity(e)+direction*speed;
         V air=wind+direction*(1.16*smooth(131.,50.,origin.y-R))-Y*(9.81/drag);
+        iceLaunch[i]={origin,v,air,axis,e,radius,drag,angle,spin};
+        // Both terms in the drag integral have nonnegative durations
+        // adding to the age. The difference of two sines is at most two.
+        double speedBound=mx(v.len(),air.len())+2.*axis.len()*radius*(fines?1.65:.081);
+        auto &b=iceBounds[fines];
+        b.reach=mx(b.reach,(origin-pad).len()+speedBound*(fines?7.53:6.19));
+        b.radius=mx(b.radius,radius);
+    }
+}
+inline int ice(double substep=0.){
+    double t=scene.t+substep;
+    if(t>=separate)return Fragments::draw(t);
+    if(t<-3.34||t>17.4||(cam.eye-pad).len()>15000.)return 0;
+    // During each film subsample the flakes cross the focus plane
+    // much faster than the vehicle. Integrate their motion relative to
+    // the following camera. Stations on the ground remain fixed.
+    V observer=cam.eye;
+    if(substep!=0.&&cam.mode==ORBIT)observer+=path(t).p-scene.traj.p;
+    if(!iceBounds[0].radius)prepareReleases();
+    double depth=cam.dir.dot(pad-observer);
+    auto resolvable=[&](IceBounds b){
+        return b.radius*cam.meterPixels>=.16*(depth-b.reach);
+    };
+    int first=resolvable(iceBounds[0])?0:largePieces;
+    int last=resolvable(iceBounds[1])?plates:largePieces;
+    int n=0;
+    for(int i=first;i<last;i++){
+        bool fines=i>=largePieces;
+        auto [origin,v,air,axis,e,radius,drag,angle,spin]=iceLaunch[i];
+        double dt=t-e;
+        if(dt<.0||dt>(fines?7.53:6.19))continue;
+        double elapsed=(1.-exp(-dt*drag))/drag;
         V p=origin+v*elapsed+air*(dt-elapsed);
         // Integrate a small tumbling lift component driven by the same
         // phase as the surface normal. The larger detached plates retain

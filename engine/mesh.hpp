@@ -47,13 +47,20 @@ struct Batch{int start,size,solid;};
 constexpr int MAX_V=1750000, MAX_I=4300000;
 static Vertex vertices[MAX_V];
 static u32 indices[MAX_I];
-static Batch parts[PARTS][3];
+// The additional pad level shares the same vertices as the coarsest mesh.
+constexpr int aerialLevel=3;
+constexpr bool aerialPart(int part){
+    return (part>=TRENCH&&part<=TANK_FARM)||(part>=TAIL_CARRIER&&part<NOSE_SHELL);
+}
+static Batch parts[PARTS][aerialLevel+1];
+static double reach[PARTS][aerialLevel+1];
 static int nv,ni,detail,group,segments;
+static int firstVertex;
 static Pose base;
 
 inline void begin(int g,int lod){
     group=g; detail=lod; segments=lod==2?112:lod==1?56:24;
-    parts[g][lod].start=ni; base={};
+    firstVertex=nv;parts[g][lod].start=ni; base={};
 }
 inline void finish(){
     // Keep material cutouts in a separate, stable range. On tile GPUs this
@@ -72,6 +79,14 @@ inline void finish(){
     batch.solid=front-batch.start;
     while(tail<MAX_I)indices[front++]=indices[tail++];
     batch.size=ni-batch.start;
+    // A conservative local sphere around the pose origin for rejecting
+    // geometry outside either shadow camera. Include every mesh level.
+    double radius2=0.;
+    for(int i=firstVertex;i<nv;i++){
+        auto &p=vertices[i];
+        radius2=mx(radius2,V{p.x,p.y,p.z}.len2());
+    }
+    reach[group][detail]=root(radius2)+.1;
 }
 inline int vert(V p,V n,Material c,double u=0,double v=0){
     if(nv>=MAX_V)__builtin_trap();

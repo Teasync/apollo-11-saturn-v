@@ -154,6 +154,14 @@ The standard player and site preserve a 160 × 90 × 244 representation of the l
 
 ## Phone playback
 
+At startup the engine computes the initial ice fractures, water outlets and the sine and cosine of each angular mode in the exhaust. During the flight, angle addition combines these fixed values with each wave’s phase at emission. The [water model](../engine/deluge.hpp) keeps 512 releases per outlet, enough for the maximum spray lifetime at every quality level. Each entry records the release index and rate. Gravity, wind, plume motion and the viewing direction are evaluated for the requested time.
+
+While the clock runs or the camera moves, the renderer measures how much of the picture each part of the plume occupies. A long lens can resolve distant smoke, so distance alone cannot select the sampling rate. Broad, distant sections use a half-width, half-height buffer and keep their optical depth, wind and self-shadowing. A [depth check](../shaders/wake-resolve.frag.glsl) at full resolution keeps smoke behind the rocket and tower. Thin trails, close exhaust and intervening effects retain their usual sampling. Pausing and releasing the camera restores the full integration budget. Cinema and film exposures bypass these shortcuts.
+
+The renderer borrows two bloom textures to integrate distant weather during ascent. Surface shading, the coastline and the atmosphere remain at the current picture resolution. Above 44 km the weather also returns to that resolution to keep the bright horizon sharp. The launch complex uses a compact index list when individual hardware facets project to less than a hundredth of a pixel in area.
+
+Each [shadow map](../engine/renderer.hpp) has its own list of objects in light space. The renderer reuses the map when its projection, light direction, mesh ranges and transforms are identical. A turn at a fixed mission time can also reuse the exhaust solution. The C++ engine updates the plume coordinates relative to the camera from the original double-precision positions.
+
 The site divides work across three parts of the browser.
 
 * The C++ engine supplies the camera, flight dynamics and parcel histories for the current mission time.

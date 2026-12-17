@@ -58,10 +58,13 @@ const g={
         checked+=count;uploads++;vao.checked=true;vao.first=first;
     }
 };
-const device={g,e,memory,draws},geometry=new Mesh(device);
-const sample=(input,wide=false)=>{
-    c.set(input);c[1]=wide?844/390:390/844;c[2]=wide?1709:790;c[3]=wide?790:1709;
-    const n=device.count=e.sample();
+const frame=new Float32Array(memory,e.getFrame(),200);
+const device={g,e,memory,draws,frame},geometry=new Mesh(device);
+const sample=(input,wide=false,moving=false)=>{
+    c.set(input);c[1]=wide?844/390:390/844;
+    const w=moving?471:790,h=moving?1025:1709;
+    c[2]=wide?h:w;c[3]=wide?w:h;
+    const n=device.count=e.sample(moving?1:0);
     geometry.prepare();
     const used=new Set();
     for(let j=0;j<n;j++){
@@ -74,6 +77,7 @@ const sample=(input,wide=false)=>{
     }
     const bytes=[...used].reduce((a,b)=>a+b.bytes,0);
     assert(live>=bytes&&live-bytes<=geometry.allowance);
+    assert(live<=Math.max(bytes+6*1024*1024,26*1024*1024));
     assert.equal(arrays.size,geometry.active.size);
     assert.equal(buffers.size,arrays.size*2);
     return [bytes,live];
@@ -86,6 +90,39 @@ for(let i=0;i<frames;i++){
 const mb=x=>+(x*1e-6).toFixed(3);
 console.log('Phone geometry, MB',{static:mb(all),meanVisible:mb(want/frames),meanAllocated:mb(total/frames),peak:mb(peak)});
 assert(total/frames<all*.36&&peak<all*.8);
+// Sweep from the horizon to almost vertically down and back. In these
+// ascent views the second turn should reuse the complete working set.
+for(const wide of [false,true])for(const t of [32,40,46,53,60,72,80]){
+    const q=view(0);
+    q[0]=t;q[4]=2;q[5]=q[6]=q[10]=q[11]=q[14]=0;
+    q[9]=1;q[13]=wide?2:1;
+    const turn=()=>{
+        for(let j=0;j<=72;j++){
+            q[8]=.68-.71*Math.cos(2*Math.PI*j/72);
+            sample(q,wide,true);
+        }
+    };
+    turn();
+    const loaded=uploads;
+    turn();
+    assert.equal(uploads,loaded,'Repeated mesh upload at '+t+' s, landscape='+wide);
+}
+// Use exactly the same lens, time and resolution for both lists. The
+// distant level is reversible and cannot affect a near, detailed view.
+const triangles=(time,zoom,moving)=>{
+    const q=view(0);
+    q[0]=time;q[4]=2;q[5]=q[6]=q[10]=q[11]=q[14]=0;
+    q[7]=1;q[8]=1.33;q[9]=zoom;q[13]=1;
+    c.set(q);c[1]=471/1025;c[2]=471;c[3]=1025;
+    const n=e.sample(moving?1:0);
+    let total=0;
+    for(let i=0;i<n;i++)if(draws[20*i+18]&1)total+=draws[20*i+17]/3;
+    return total;
+};
+const distant=triangles(58,12,false);
+assert(triangles(58,12,true)<distant-50000);
+assert.equal(triangles(58,12,false),distant);
+assert.equal(triangles(3,1,true),triangles(3,1,false));
 for(const s of edit.slice().reverse()){
     const q=view(s.start),before=uploads;
     for(let m=0;m<2;m++)for(let i=0;i<4;i++){

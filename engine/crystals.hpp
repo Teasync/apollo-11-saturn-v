@@ -39,10 +39,10 @@ inline void initialize(){
     ready=true;
 }
 inline int draw(double t,V eye,int n){
-    if(!ready)initialize();
     double m=cam.meterPixels;
     double d=cam.distance;
     if((eye-pad).len()>3400.||(d>190.&&m*.043<.17*(d-83.)))return n;
+    if(!ready)initialize();
     int number=controls.quality>2.5?perPacket:controls.quality>1.5?22:7;
     for(int i=0;i<packets;i++){
         if(i>=platesFines&&controls.quality<1.5)break;

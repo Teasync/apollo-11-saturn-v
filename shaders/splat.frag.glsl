@@ -36,12 +36,11 @@ float smokeDye(vec2 xy,float phase,float rise,bool coarse){
     float distribution=exp(-1.594*r2+clamp(3.25*shear,-2.87,1.57))*local;
     return distribution*ss(5.55,3.04,radius2);
 }
-vec4 wake(float depth){
+vec4 wake(float depth,vec3 rd){
     int i=int(info.x)-1;
     vec4 a=texelFetch(wakeCurve,ivec2(i,0),0),b=texelFetch(wakeCurve,ivec2(i+1,0),0);
     vec4 n0=texelFetch(wakeCurve,ivec2(i,1),0),n1=texelFetch(wakeCurve,ivec2(i+1,1),0);
     vec4 v0=texelFetch(wakeCurve,ivec2(i,2),0),v1=texelFetch(wakeCurve,ivec2(i+1,2),0);
-    vec3 rd=ray(gl_FragCoord.xy/RES);
     vec3 axis=localLight;
     float len=info.w;
     vec3 mid=mix(a.xyz,b.xyz,.5);
@@ -55,7 +54,13 @@ vec4 wake(float depth){
     clipWake(clip,rd,b.xyz,-n1.xyz);
     if(clip.y<=clip.x)discard;
     float stepCount=(clip.y-clip.x)/max(1.,min(a.w,b.w));
+#ifdef DISTANT_WAKE
+    // Adjacent sections share an end plane. Keep the entire chord and
+    // account for its optical length even if it is a fraction of a pixel.
+    int steps=int(clamp(ceil(stepCount*(QUALITY>1.5?4.9:3.45)),2.,32.));
+#else
     int steps=int(clamp(ceil(stepCount*(QUALITY>2.5?10.1:QUALITY>1.5?7.2:4.6)),3.,QUALITY>2.5?84.:49.));
+#endif
     float ds=(clip.y-clip.x)/float(steps);
     float s=clip.x+ds*rayPhase(gl_FragCoord.xy);
     float trans=1.;
@@ -63,6 +68,7 @@ vec4 wake(float depth){
     float mu=dot(rd,SUN);
     float forward=.78+1.91*phase(mu,.688)+.095*mu*mu;
     float tilt=1./max(.305,length(cross(axis,SUN)));
+    float lastSun=-1.e9,shadowSum=.0;
     for(int k=0;k<84;k++){
         if(k>=steps||trans<.006)break;
         vec3 q=rd*s-a.xyz;
@@ -94,17 +100,26 @@ vec4 wake(float depth){
         float optical=chord*tilt;
         float pixels=r*PIXELS/max(1.,s);
         if(QUALITY>.5&&pixels>3.){
-            float shadowSum=.0;
-            float previous=.0;
-            float dphase=dot(tangent,SUN)*r*(v1.x-v0.x)/len;
-            int n=QUALITY>2.5?12:QUALITY>1.5?8:4;
-            float reach=min(3.32,max(.84,2.014-h)*tilt);
-            for(int j=1;j<=12;j++){
-                if(j>n)break;
-                float dist=reach*square(float(j)/float(n));
-                float offset=mix(previous,dist,.529);
-                shadowSum+=smokeDye(xy+sun*offset,props.x+dphase*offset,rise,true)*(dist-previous);
-                previous=dist;
+            // Self-shadowing varies more slowly than density. Reuse the
+            // incoming column only over a short distance on this ray.
+            // Every slice and frame starts with a fresh light integral.
+#ifdef DISTANT_WAKE
+            if(s-lastSun>r*.72)
+#endif
+            {
+                lastSun=s;
+                shadowSum=.0;
+                float previous=.0;
+                float dphase=dot(tangent,SUN)*r*(v1.x-v0.x)/len;
+                int n=QUALITY>2.5?12:QUALITY>1.5?8:4;
+                float reach=min(3.32,max(.84,2.014-h)*tilt);
+                for(int j=1;j<=12;j++){
+                    if(j>n)break;
+                    float dist=reach*square(float(j)/float(n));
+                    float offset=mix(previous,dist,.529);
+                    shadowSum+=smokeDye(xy+sun*offset,props.x+dphase*offset,rise,true)*(dist-previous);
+                    previous=dist;
+                }
             }
             optical=mix(optical,shadowSum,.92*ss(3.,9.,pixels));
         }
@@ -121,6 +136,13 @@ vec4 wake(float depth){
     if(alpha<.00001)discard;
     return vec4(alpha*atmosphericFog(result/alpha,z,rd,dot(rd,ZENITH)),alpha);
 }
+#ifdef DISTANT_WAKE
+uniform vec2 wakeSize;
+void main(){
+    vec2 st=gl_FragCoord.xy/wakeSize;
+    outColor=wake(sceneRange(textureLod(depthTex,st,0.).r),ray(st));
+}
+#else
 float vaporDensity(vec3 q){
     return mix(textureLod(ventA,q,0.).x,textureLod(ventB,q,0.).x,info.x-1.);
 }
@@ -355,7 +377,7 @@ void main(){
         return;
     }
     if(info.z>8.5){
-        outColor=wake(sceneRange(texelFetch(depthTex,ivec2(gl_FragCoord.xy),0).r));
+        outColor=wake(sceneRange(texelFetch(depthTex,ivec2(gl_FragCoord.xy),0).r),ray(gl_FragCoord.xy/RES));
         return;
     }
     if(info.z>7.5){
@@ -422,3 +444,4 @@ void main(){
     opacity*=exp(-sizeAndDist.y*.000024*exp(-HEIGHT/8500.));
     outColor=vec4(color*opacity,opacity);
 }
+#endif

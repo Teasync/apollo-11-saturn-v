@@ -5,10 +5,11 @@ layout(location=2) in vec4 paint;
 layout(location=3) in vec3 tex;
 uniform mat4 model;
 #ifdef DEPTH
-uniform bool wide;
+uniform bool wide,lightSpace;
 void main(){
     vec3 p=(model*vec4(position,1.)).xyz;
-    gl_Position=tex.z==22.?vec4(2.,2.,2.,1.):vec4(wide?padProject(p):lightProject(p),1.);
+    vec3 q=lightSpace?shadowLocal(p,wide):(wide?padProject(p):lightProject(p));
+    gl_Position=tex.z==22.?vec4(2.,2.,2.,1.):vec4(q,1.);
 }
 #else
 out vec3 eyePosition;

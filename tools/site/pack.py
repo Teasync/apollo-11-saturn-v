@@ -152,7 +152,7 @@ def program(files,worker_name):
         "        this.makeProgram('medium','medium.frag');\n        ParcelField.setup(this);\n        StageField.setup(this);\n        WaveField.setup(this);")
     device=modify(device,'&&this.lastFanTime!==this.ctrl[0]','&&!this.air.flightMaps.raster&&this.lastFanTime!==this.ctrl[0]')
     a=device.index("                if(!this.tex.stagingMap)")
-    b=device.index("            }\n            g.enable(g.BLEND);",a)
+    b=device.index("            }\n            g.blendFunc(g.ONE",a)
     assert 'this.e.stagingField()' in device[a:b]
     device=device[:a]+'                StageField.update(this);\n'+device[b:]
     a=device.index('const images=Promise.all(')

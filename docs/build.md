@@ -239,6 +239,7 @@ python3 tools/film/check-mix.py "$SHOTS/mix" sites/apollo-11/dist/movie-*/mic.m3
 node tests/phone-fields.cjs
 node tests/phone-pacing.cjs
 node tests/stage-sheets.cjs
+node tests/launch-cache.cjs
 node tests/mobile-geometry.cjs
 python3 -m http.server 8639 --bind 127.0.0.1 --directory sites/apollo-11/dist
 ```
@@ -250,6 +251,7 @@ export SITE_URL=http://127.0.0.1:8639/
 node tests/site.cjs home live desktop
 node tests/telephoto.cjs --site
 node tests/site-touch.cjs
+node tests/site-visibility.cjs
 node tests/site-motion.cjs
 node tests/site-motion.cjs --fallback
 node tests/site-stage.cjs
@@ -276,6 +278,8 @@ The [staging test](../tests/stage-sheets.cjs) exercises the WebAssembly emission
 The [wave test](../tests/site-waves.cjs) checks all seven bands against the C++ transforms, the final image at the lagoon camera, a backward seek, pause and resource release. It reports CPU submission and synchronized readback separately. The [spray test](../tests/impact.cjs) follows the density field through both stages' water entries, including shadows and replay. The [steam test](../tests/steam-light.cjs) saves paired frames and shadow masks in `SHOTS`. Each mask displays three times the measured drop in brightness to make subtle shadows visible.
 
 The [worker test](../tests/phone-fields.cjs) compares every decoded steam key and twelve jumps with the main C++ solver. The [ignition test](../tests/site-ignition.cjs) jumps seven times into the launch, resumes without waiting for the worker and measures requests met on time. The [pacing test](../tests/phone-pacing.cjs) simulates four refresh rates and several GPU completion patterns. The [playback test](../tests/site-motion.cjs) uses a touch viewport, samples ten stretches of real-time playback and checks five exhaust views against the full solver. The JSON logs in `SHOTS` record the time between submitted frames, the time spent in each render call and the picture size. Run with `--reference` on a previous build for a comparison. The [continuous playback test](../tests/site-endurance.cjs) records a full 188 seconds from countdown to the start of second stage ascent at 1×. It logs the elapsed time of each submitted frame, the resolution in use, resource requests and the number of gaps longer than 75 ms. A final idle check verifies that it restored the original picture resolution on pause. Presentation and power draw on a physical phone need separate measurement.
+
+The [visibility test](../tests/site-visibility.cjs) holds camera, render size and simulation time fixed while it compares interactive distance filtering with full sampling. It reports RGB error and the fraction of pixels whose largest channel difference exceeds eight levels out of 255. It also checks shadow reuse against a forced redraw, advances the flight clock and tests the reverse seek. The [geometry test](../tests/mobile-geometry.cjs) checks that a second sweep back toward the launch site reuses the meshes already on the GPU.
 
 ### Apple browser checks
 

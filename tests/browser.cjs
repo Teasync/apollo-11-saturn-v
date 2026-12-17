@@ -9,7 +9,10 @@ async function run(f){
     const fallback=mac?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':null;
     const browser=await chromium.launch({
         executablePath:process.env.CHROME_PATH||(fallback&&fs.existsSync(fallback)?fallback:undefined),
-        headless:true,args:['--enable-webgl',mac?'--use-angle=metal':'--enable-unsafe-swiftshader']
+        // Run Web Audio on Chrome's silent output clock. A headless Mac
+        // can report a running context while the hardware clock is frozen.
+        headless:true,args:['--disable-audio-output','--enable-webgl',
+            mac?'--use-angle=metal':'--enable-unsafe-swiftshader']
     });
     try{
         const [width,height]=String(process.env.SIZE||'1440x900').split('x').map(Number);

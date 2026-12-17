@@ -2,6 +2,7 @@ in vec2 uv;
 layout(location=0) out vec4 outColor;
 layout(location=1) out vec2 optical;
 uniform sampler2D depthTex;
+uniform bool interactive;
 // 16 x 8 occupied cells in each of the 21 slices. Packing them leaves
 // a fragment texture unit for the depth of the tower and vehicle.
 uniform highp uvec4 steamBins[21];
@@ -73,6 +74,13 @@ float steamSigma(float loading,float shape){
     float veil=loading*.061;
     return veil+.304*ss(.018,.132,water)*(1.-exp(-water*5.31));
 }
+// Once the last pad key is reached the cloud continues to advect and
+// disperse. The earlier key no longer contributes to any interpolation.
+vec4 steamField(vec3 a,vec3 b,float w){
+    vec4 right=textureLod(smokeNext,b,0.);
+    if(w>=1.)return right;
+    return mix(textureLod(smokeField,a,0.),right,w);
+}
 // Trace the incident beam through the same material that attenuates the
 // view ray. Beyond the near field use the two preintegrated solar sweeps.
 // The long march keeps following the wind on a seek as well as in motion.
@@ -91,7 +99,7 @@ vec2 steamSun(vec3 qa,vec3 qb,vec3 a,vec3 b,float phaseW,float amp,
         float end=23.6*lengthScale*u*(.2+.8*u);
         float t=.5*(end+stop);
         vec3 offset=axis*t;
-        field=mix(textureLod(smokeField,qa+offset,0.),textureLod(smokeNext,qb+offset,0.),blend);
+        field=steamField(qa+offset,qb+offset,blend);
         float edge=shape;
         if(QUALITY>1.5){
             vec3 ta=a+SUN*t,tb=b+SUN*t;
@@ -159,6 +167,13 @@ vec4 smoke(vec3 rd,float depth,float flameT,float flameOpacity,out float transAt
     float top=1.,front=1.;
     vec3 result=vec3(0.);
     int limit=QUALITY>2.5?334:QUALITY>1.55?149:QUALITY>.55?68:39;
+    if(interactive){
+        // Measure a cell in screen pixels, so the long lens can restore
+        // the original integration budget from any viewing distance.
+        float footprint=PIXELS*cell/max(1.,length(PAD));
+        float farField=ss(8.,2.,footprint)*ss(13.,24.,TIME);
+        limit=int(mix(float(limit),min(float(limit),QUALITY>1.5?62.:38.),farField)+.5);
+    }
     float spacing=(QUALITY>2.5?.287:QUALITY>1.5?.55:.897)*cell;
     int steps=min(limit,max(19,int(ceil((last-first)/spacing))));
     float stride=(last-first)/float(steps);
@@ -178,7 +193,8 @@ vec4 smoke(vec3 rd,float depth,float flameT,float flameOpacity,out float transAt
             if(!channels&&!occupied(coarse)){t+=stride;continue;}
             vec3 q=(p-b)/dims;
             float blend=frame[20].x,period=frame[20].y,age=frame[20].z;
-            vec4 va=textureLod(windA,q,0.),vb=textureLod(windB,q,0.);
+            vec4 vb=textureLod(windB,q,0.);
+            vec4 va=blend>=1.?vb:textureLod(windA,q,0.);
             vec3 velocity=mix(transport(va.xyz),transport(vb.xyz),blend);
             // Trace to both bracketing keys. Follow the expansion of the
             // cache grid only once. The backward and forward midpoints
@@ -188,7 +204,7 @@ vec4 smoke(vec3 rd,float depth,float flameT,float flameOpacity,out float transAt
             float sec=min(period,29./max(1.,length(relative)));
             vec3 qStep=sec/dims;
             vec3 qa=q-relative*qStep*blend,qb=q+relative*qStep*(1.-blend);
-            if(QUALITY>1.5){
+            if(QUALITY>1.5&&blend<1.){
                 vec3 vmA=transport(textureLod(windA,mix(qa,q,.5),0.).xyz);
                 vec3 vmB=transport(textureLod(windB,mix(qb,q,.5),0.).xyz);
                 vec3 left=mix(velocity,vmA,.683);
@@ -232,7 +248,7 @@ vec4 smoke(vec3 rd,float depth,float flameT,float flameOpacity,out float transAt
             warp*=min(1.,allowance*inversesqrt(.001+dot(warp,warp)));
             warp/=dims;
             vec3 uvw=qa+warp;
-            vec4 info=mix(textureLod(smokeField,uvw,0.),textureLod(smokeNext,qb+warp,0.),blend);
+            vec4 info=steamField(uvw,qb+warp,blend);
             float mass=2.*exp(-age*.074)*ss(57.,32.,age);
             // Two channels in the flame deflector turn the exhaust out
             // through the trench. Let the streams widen at the outlets.
@@ -268,8 +284,12 @@ vec4 smoke(vec3 rd,float depth,float flameT,float flameOpacity,out float transAt
                     }
                 }
                 float temp=mix(va.w,vb.w,blend);
-                if(QUALITY>1.5)temp=mix(textureLod(windA,uvw,0.).w,textureLod(windB,qb+warp,0.).w,blend);
-                float tracer=mix(textureLod(hotA,uvw,0.).x,textureLod(hotB,qb+warp,0.).x,blend);
+                if(QUALITY>1.5){
+                    temp=textureLod(windB,qb+warp,0.).w;
+                    if(blend<1.)temp=mix(textureLod(windA,uvw,0.).w,temp,blend);
+                }
+                float tracer=textureLod(hotB,qb+warp,0.).x;
+                if(blend<1.)tracer=mix(textureLod(hotA,uvw,0.).x,tracer,blend);
                 float raw=info.r*mass;
                 float sigma=steamSigma(raw,shape);
                 float absorb=1.-exp(-stride*(sigma*(1.+.295*tracer)+stream*.347));

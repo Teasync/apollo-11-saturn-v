@@ -19,7 +19,21 @@ static Cell plane[width*width],temp[width*width];
 static u8 field[stations*width*width][4];
 static Sample particles[samples];
 static bool seeded=false;
+// Separate the fixed azimuths from the changing phase of each wave.
+// The addition formulas evaluate all 32 sectors with one sin/cos pair
+// per mode and no interpolation of the flight clock.
+struct Phase {
+    double s,c;
+    double sine(Phase p)const{return s*p.c+c*p.s;}
+    double cosine(Phase p)const{return c*p.c-s*p.s;}
+};
+inline Phase phase(double a){return {sin(a),cos(a)};}
+static Phase sector[32][14];
 inline void seed(){
+    for(int j=0;j<32;j++){
+        double phi=(j+.5)*(TAU/32.);
+        for(int mode=1;mode<=13;mode++)sector[j][mode]=phase(mode*phi);
+    }
     // Stratified sampling of the azimuth and area of a round stream.
     for(int i=0;i<samples;i++){
         double u=(i+.5)/samples,phi=2.399963229728653*i;
@@ -158,18 +172,22 @@ inline u8* evaluate(double time,double pressure){
             // Vortex sheets are emitted at the retarded time. A helical
             // perturbation deforms all populations of a parcel, with the
             // finer modes gradually losing contact with heavier particles.
+            auto l3=phase(met*44.21+n*1.98),l5=phase(-met*92.79+n*.684);
+            auto m2=phase(-met*61.4+n*.772),m8=phase(met*116.91+n*3.14);
+            auto h5=phase(met*32.11+n*2.722),h13=phase(met*176.157);
+            double adv=(met-delay)*6.47+n*2.607+3.57;
+            auto a3=phase(adv),a1=phase(-adv*.637),a7=phase(-adv*1.703);
+            auto r4=phase(adv*.736),r9=phase(-adv*1.401);
             for(int j=0;j<32;j++){
-                double phi=(j+.5)*(TAU/32.);
-                double l=sin(3.*phi+met*44.21+n*1.98)+.51*cos(5.*phi-met*92.79+n*.684);
-                double m=cos(2.*phi-met*61.4+n*.772)+.621*sin(8.*phi+met*116.91+n*3.14);
-                double h=.684*cos(5.*phi+met*32.11+n*2.722)+.225*cos(13.*phi+met*176.157);
+                const auto &v=sector[j];
+                double l=v[3].sine(l3)+.51*v[5].cosine(l5);
+                double m=v[2].cosine(m2)+.621*v[8].sine(m8);
+                double h=.684*v[5].cosine(h5)+.225*v[13].cosine(h13);
                 // Longitudinal temperature striations survive across
                 // many cross-sections. Smaller surface waves break the
                 // azimuthal sheets into irregular, advected filaments.
-                double adv=(met-delay)*6.47+n*2.607+3.57;
-                double large=sin(3.*phi+adv)+.49*cos(phi-adv*.637)
-                            +.381*cos(7.*phi-adv*1.703);
-                double roll=cos(4.*phi+adv*.736)+.431*sin(9.*phi-adv*1.401);
+                double large=v[3].sine(a3)+.49*v[1].cosine(a1)+.381*v[7].cosine(a7);
+                double roll=v[4].cosine(r4)+.431*v[9].sine(r9);
                 float heat=float((cTemp+breakup*(h*126.+64.*l+large*73.+33.*cell)-750.)/1900.);
                 l+=large*.746;
                 m+=roll*.743;

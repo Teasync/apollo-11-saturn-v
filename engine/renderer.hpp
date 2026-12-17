@@ -23,12 +23,67 @@ static Control controls;
 static Camera cam;
 static V shadowFocus;
 static double shadowScale;
+static bool aerialPad;
+static V castOrigin[128];
+
+// Render interactive shadows in the light's coordinate system. This
+// also avoids subtracting two large camera-relative floats over the pad.
+// Compare the actual inputs of the depth shader, with no tolerance or
+// clock quantization. Camera turns can leave an entire map unchanged.
+struct ShadowList {
+    Draw caster[128];
+    F4 projection[3];
+    int count;
+    bool update(bool wide){
+        auto differs=[](F4 a,F4 b){return a.x!=b.x||a.y!=b.y||a.z!=b.z||a.w!=b.w;};
+        F4 basis[]={frame[12],frame[13],frame[4]};
+        basis[0].w=wide?481.f:frame[11].w;
+        basis[1].w=wide?694.f:frame[12].w;
+        basis[2].w=0.f;
+        bool changed=false;
+        for(int i=0;i<3;i++){
+            changed|=differs(projection[i],basis[i]);
+            projection[i]=basis[i];
+        }
+        V centre=wide?pad+Y*27.:shadowFocus;
+        int n=0;
+        for(int i=0;i<draws;i++){
+            auto &d=commands[i];
+            if(!(d.flags&(wide?WIDE:SHADOW)))continue;
+            Draw &last=caster[n++];
+            F4 offset;
+            offset.set(castOrigin[i]-centre,1.);
+            changed|=last.first!=d.first||last.num!=d.num||differs(last.transform[3],offset);
+            for(int k=0;k<3;k++)changed|=differs(last.transform[k],d.transform[k]);
+            last=d;
+            last.transform[3]=offset;
+        }
+        changed|=count!=n;
+        count=n;
+        return changed;
+    }
+};
+static ShadowList shadows[2];
 
 inline void submit(int part,Pose pose,int level,int flags=3){
+    if(aerialPad&&level==0&&aerialPart(part))level=aerialLevel;
     auto [first,num,solid]=parts[part][level];
     if(frame[27].w>0.&&part!=PAD_GROUND&&part!=FAR&&part!=VEG)flags|=WIDE;
+    if(flags&(WIDE|SHADOW)){
+        // A shadow pass has its own orthographic volume, unrelated to
+        // visibility in the main camera. Retain offscreen casters inside
+        // it. The retrieval line is the only non-rigid model transform.
+        double r=reach[part][level];
+        if(part==RETRIEVAL)r*=mx(1.,pose.r.y.len());
+        // Match padProject in common.glsl, including the light direction.
+        if((flags&WIDE)&&(pose.p-pad-Y*27.).len2()>
+           sq(r+root(2.*sq(frame[27].w)+sq(694.))))flags&=~WIDE;
+        if((flags&SHADOW)&&(pose.p-shadowFocus).len2()>
+           sq(r+root(2.*sq(shadowScale)+sq(frame[12].w))))flags&=~SHADOW;
+    }
     if(!num||!flags)return;
     if(draws>=127)__builtin_trap();
+    castOrigin[draws]=pose.p;
     Draw &d=commands[draws++];
     d.transform[0].set(pose.r.x);d.transform[1].set(pose.r.y);d.transform[2].set(pose.r.z);
     d.transform[3].set(pose.p-cam.eye,1.);
@@ -36,6 +91,7 @@ inline void submit(int part,Pose pose,int level,int flags=3){
     d.part=part==HGA_ARRAY||part==HGA_ARM||part==PROBE?int(COLUMBIA):part;
     if(int(frame[22].w)==part&&frame[20].w>-.63)d.flags|=CUTOUT;
     if(solid<num){
+        if(solid)castOrigin[draws]=pose.p;
         Draw &leaves=solid?commands[draws++]:d;
         leaves=d;leaves.first+=solid;leaves.num=num-solid;
         leaves.flags|=CUTOUT;
@@ -48,8 +104,9 @@ inline bool visible(V p,double r){
     return mag(rel.dot(cam.right))<z*extent*controls.aspect+r*(1.+extent*controls.aspect)
         && mag(rel.dot(cam.up))<z*extent+r*(1.+extent);
 }
-inline void ground(){
+inline void ground(bool moving){
     double t=scene.t,dist=(cam.eye-pad).len();
+    aerialPad=moving&&dist>1500.&&cam.meterPixels<.19*(dist-600.);
     if(dist>128000.||cam.alt>82000.)return;
     Pose origin{pad,{}};
     double pixels=cam.meterPixels/mx(1.,dist)*(controls.quality>2.?2.41:controls.quality>1.?1.52:1.);
@@ -182,7 +239,7 @@ inline void metrics(){
     telemetry[29]=cam.eye.x;telemetry[30]=cam.eye.y;telemetry[31]=cam.eye.z;
 }
 inline void prepare(double pupilX=0.,double pupilY=0.,double iris=0.,double filmHeight=0.,
-                    double focusBias=0.){
+                    double focusBias=0.,bool moving=false){
     auto &s=scene;auto &c=controls;
     s.sample(c.time);cam.optics(c,s);
     frame[49].set();
@@ -318,6 +375,6 @@ inline void prepare(double pupilX=0.,double pupilY=0.,double iris=0.,double film
     frame[28].set(cam.vehicleAxis,cam.hidden?1.:0.);
     frame[29].set(f1Power(t,0),f1Power(t,1),f1Power(t,2),f1Power(t,3));
     draws=0;
-    ground();vehicles();metrics();
+    ground(moving);vehicles();metrics();
 }
 } // namespace Renderer
