@@ -35,16 +35,21 @@ struct Polygon{
     V p[16];
     int n=0;
     void append(V q){
+        if(n&&(p[n-1]-q).len2()<1.e-16)return;
         if(n>=16)__builtin_trap();
         p[n++]=q;
     }
+    void close(){
+        if(n>1&&(p[n-1]-p[0]).len2()<1.e-16)--n;
+    }
 };
 
-inline void pave(const Strip& road,Polygon poly,int from){
+inline void pave(int index,Polygon poly,int from){
+    const Strip& road=strips[index];
     // Subtract the footprint of each preceding strip at this elevation.
     // Each outside piece is convex and can proceed to the next crossing.
     // The inside piece is discarded after all four clipping planes.
-    for(int j=from;j<count && &strips[j]!=&road;j++){
+    for(int j=from;j<index;j++){
         const Strip& b=strips[j];
         if(road.center.y!=b.center.y)continue;
         V d=b.center-road.center;
@@ -67,7 +72,8 @@ inline void pave(const Strip& road,Polygon poly,int from){
                 (dp>0.?outside:inside).append(p);
                 a=p;da=dp;
             }
-            if(outside.n>=3)pave(road,outside,j+1);
+            outside.close();inside.close();
+            if(outside.n>=3)pave(index,outside,j+1);
             if(inside.n<3)return;
             poly=inside;
         }
@@ -97,7 +103,7 @@ inline void build(){
     for(int i=0;i<count;i++){
         const Strip& s=strips[i];
         V p=s.center,l=s.along*s.length,w=s.side*s.width;
-        pave(s,{{p-l-w,p-l+w,p+l+w,p+l-w},4},0);
+        pave(i,{{p-l-w,p-l+w,p+l+w,p+l-w},4},0);
     }
     count=0;
 }

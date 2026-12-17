@@ -197,6 +197,46 @@ static void clearPad(int level){
         }
     }
 }
+// Test emitted triangles, including their rounding to float coordinates.
+// Two strips may share an edge, but their interiors must never share depth.
+static void pavementCoverage(){
+    struct Triangle{
+        V p[3];
+        bool separates(const Triangle& other)const{
+            for(int i=0;i<3;i++){
+                V n=(p[(i+1)%3]-p[i]).cross(Y).unit();
+                if((p[(i+2)%3]-p[i]).dot(n)<0.)n=-n;
+                bool outside=true;
+                for(V q:other.p)if((q-p[i]).dot(n)>.00006)outside=false;
+                if(outside)return true;
+            }
+            return false;
+        }
+    };
+    std::vector<Triangle> faces;
+    const Batch b=parts[PAD_GROUND][0];
+    int overlap=0;
+    double area=0.;
+    for(int j=b.start;j<b.start+b.solid;j+=3){
+        Triangle t;
+        bool surface=true;
+        for(int k=0;k<3;k++){
+            auto v=vertices[indices[j+k]];
+            t.p[k]={v.x,v.y,v.z};
+            if(v.ny<.99999||mag(v.y-ground-.1935)>.00001)surface=false;
+        }
+        if(!surface)continue;
+        double size=mag((t.p[1]-t.p[0]).cross(t.p[2]-t.p[0]).y)*.5;
+        if(size<.000001)continue;
+        area+=size;
+        for(const auto &other:faces)if(!t.separates(other)&&!other.separates(t))overlap++;
+        faces.push_back(t);
+    }
+    std::printf("Roads %zu triangles, %.1f square metres, %d overlapping pairs.\n",
+                faces.size(),area,overlap);
+    check(area>75000.&&area<76000.,"unexpected road coverage");
+    check(overlap==0,"coplanar road junctions");
+}
 static void landscapeCover(){
     // Shadows and worn road edges share a channel. A change in batch
     // ordering must not clear one of the layers when it builds the other.
@@ -246,6 +286,7 @@ int main(){
     }
     check(covered==ni,"unclaimed indices");
     for(int i=0;i<ni;i++)check(indices[i]<u32(nv),"invalid mesh index");
+    pavementCoverage();
     landscapeCover();
     for(int i=0;i<nv;i++){
         auto v=vertices[i];

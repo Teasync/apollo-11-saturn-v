@@ -70,6 +70,10 @@ The bright core, the dirty gas recirculating at the base of the vehicle, and the
 
 The [Cape Kennedy sounding](../engine/sounding.hpp) supplies pressure, temperature, wind and humidity. Its source is the nominal 14:00 UTC profile at station USM00074794 in the [NOAA Integrated Global Radiosonde Archive](https://www.ncei.noaa.gov/products/weather-balloon/integrated-global-radiosonde-archive). The balloon and the rocket followed different paths. Small-scale moist layers, ice shedding, turbulence and combustion color are reconstructions. The luminous exhaust is an optical model of external flow. It omits detailed chemical kinetics and internal engine processes.
 
+[Flight observations from earlier Saturn V launches](https://ntrs.nasa.gov/api/citations/20160013592/downloads/20160013592.pdf#page=64) describe some gas returning between the F-1 jets toward the base heat shield. In the [exhaust model](../shaders/medium.frag.glsl), falling ambient pressure initiates this flow. The pockets between the engines remain faint as the plume expands. Their size and brightness are estimates. The brief flare around center-engine cutoff is a separate transient.
+
+At maximum dynamic pressure the press-site camera looks almost straight down the plume. The renderer samples the gas on planes perpendicular to the engine axis so adjacent rays cross the same layers. It packs more planes near the nozzles. The [heat shimmer calculation](../shaders/compose.frag.glsl) uses a finite footprint in the gas and estimates how far the light travels between emission and refraction. For a distant view, the effective separation is about 36 m. This limits apparent displacement under extreme magnification.
+
 The east-camera view is based on [NARA 255-FR-7765](https://unwritten-record.blogs.archives.gov/2024/07/16/spotlight-apollo-11-launch-footage-july-16-1969/). In the player, atmospheric disturbances can obscure the edge of the cloud. The [image-based front test](../tests/smoke-front.cjs) measures its apparent lateral expansion relative to a locked view at T−2.5 seconds. The table gives the distance of each visible front from the center of the picture, projected onto the plane of the rocket. The scale assumes an observer 914.4 m away.
 
 | Mission time | Screen left | Screen right |
@@ -100,7 +104,9 @@ At low angles the [reflection pass](../shaders/compose.frag.glsl) looks for the 
 
 At impact, the [surface displacement](../shaders/waves.glsl), [spray](../engine/atmospherics.hpp) and foam use the same entry time and position. Droplets have stable launch times and velocities even when playback jumps into the middle of the splash. The renderer traces reflections of the stage against visible surfaces in the picture. Parts outside the frame can be missing in the reflection. The splash is a reconstruction with a moving wave front and ballistic spray. It does not model the structural failure of the tanks underwater.
 
-## Launch site vegetation
+## Launch site roads and vegetation
+
+The [road builder](../engine/pavement.hpp) cuts the flat pavement at intersections before generating triangles. The wider road continues across the junction and the other strips stop at its edges. This gives each point a single visible surface. The [geometry test](../tests/geometry.cpp) checks the projected triangle interiors and the combined road area after conversion to the coordinates used by the GPU.
 
 [The landscape generator](../engine/habitat.hpp) estimates the density of the understory from patches of the aerial survey. It places small clumps on dry land and builds branching groups of leaf surfaces around taller trunks. Wind bends the crowns. Projecting their lobes at the launch sun angle gives a shadow even outside the launcher's detailed shadow map. One channel of the ground map holds both the shadow and the worn shoulders of the access roads on opposite sides of a neutral value. The distant vegetation shadows stay at their launch orientation.
 

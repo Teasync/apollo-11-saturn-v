@@ -41,6 +41,7 @@ node tests/shutter.cjs
 node tests/shutter.cjs engine.full.wasm
 node tests/mobile-geometry.cjs
 node tests/pressure.cjs
+node tests/telephoto.cjs
 SOUND_ONLY=1 node tests/audio.cjs
 node tests/player.cjs
 node tests/flyby.cjs
@@ -55,6 +56,8 @@ node tests/smoke-front.cjs east
 ```
 
 `SHOTS` holds captures and other intermediate files. Point it to a persistent directory with ample disk space for long renders. `tests/shutter.cjs` uses the Wasm engine to check exposure timing, motion and cancellation. `tests/mobile-geometry.cjs` checks all touched triangles against their original indices and vertex bytes. The internal test API exists only with `?test` in the URL. `tests/replay.cjs` compares framebuffer bytes after visiting the same times in reverse order. `tests/film-optics.cjs` checks portrait framing and pinch response. Give it two Wasm files to compare all 2,880 widescreen camera, draw and telemetry buffers across builds. You can repeat the browser checks with `PLAYER_PATH="$PWD/Apollo-11-Cinema.html"`.
+
+The [exhaust check](../tests/telephoto.cjs) captures the press-site camera around maximum dynamic pressure, including its maximum zoom. It counts pixels that differ sharply from their neighbors. A second set of views checks for a luminous column behind the engines and stray flame along the outside of the booster. The test writes all nine pictures to `SHOTS`. Inspect them for broad bands in the smoke, which the pixel count alone can miss.
 
 The [sound check](../tests/audio.cjs) renders the Web Audio graph without opening the speakers. It checks ignition, the delayed roar, the supersonic pass, first-stage impact, rewind and orbital silence. It then switches cameras and playback direction at 44.1 kHz with 20 updates per second and 48 kHz with 30 updates per second. The checks measure peak level, compare output levels between runs and verify that the old sound dies away after pausing, muting and jumping to space.
 
@@ -245,6 +248,7 @@ The last command serves a private preview on the same computer. Visit [the previ
 ```sh
 export SITE_URL=http://127.0.0.1:8639/
 node tests/site.cjs home live desktop
+node tests/telephoto.cjs --site
 node tests/site-touch.cjs
 node tests/site-motion.cjs
 node tests/site-motion.cjs --fallback
